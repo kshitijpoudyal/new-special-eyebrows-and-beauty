@@ -7,6 +7,7 @@ import {
   getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut,
   onAuthStateChanged, sendPasswordResetEmail,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { initAnalytics, showAnalytics, resetAnalytics } from './admin-analytics.js';
 
 const $ = (id) => document.getElementById(id);
 const CATS = window.SERVICE_CATEGORIES;
@@ -99,8 +100,11 @@ onAuthStateChanged(auth, (user) => {
   if (unsubHistory) { unsubHistory(); unsubHistory = null; }
   $('login-view').hidden = !!user;
   $('app-view').hidden = !user;
-  if (!user) { members = []; services = []; appointments = []; selectedId = null; return; }
+  if (!user) { members = []; services = []; appointments = []; selectedId = null; resetAnalytics(); return; }
   $('user-email').textContent = user.email;
+  // Staff visits to the public site shouldn't count in Analytics (see js/analytics.js).
+  try { localStorage.setItem('nsb-staff', '1'); } catch (_) {}
+  if (!$('tab-analytics').hidden) showAnalytics(true);
   startListeners();
 });
 
@@ -137,8 +141,14 @@ function startListeners() {
 // ---------- tabs ----------
 function showTab(name) {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.tab === name));
-  ['appointments', 'rewards', 'services', 'settings'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
+  ['appointments', 'rewards', 'services', 'analytics', 'settings'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
+  if (name === 'analytics') showAnalytics();
 }
+initAnalytics({
+  db, toast,
+  serviceName: (id) => services.find((s) => s.id === id)?.name || (window.DEFAULT_SERVICES || []).find((s) => s.id === id)?.name || id,
+  appointments: () => appointments,
+});
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
 
 // =====================================================================

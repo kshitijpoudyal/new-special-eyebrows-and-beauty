@@ -83,6 +83,15 @@ tailwind.config = {
   .schip:hover:not(.on) { border-color:#775a19; color:#775a19; }
   .schip.on { background:#ffdea5; border-color:#775a19; color:#261900; font-weight:700; }
 
+  .an-bar { height:.6rem; border-radius:9999px; background:#eae8e6; overflow:hidden; }
+  .an-bar > span { display:block; height:100%; border-radius:9999px; background:linear-gradient(90deg,#a82a55,#c9446d); }
+  .an-row { display:flex; align-items:center; gap:.75rem; width:100%; text-align:left; padding:.6rem .75rem; border-radius:.9rem; transition:background .2s; }
+  button.an-row:hover { background:#f6f3f1; }
+  .an-tl { display:grid; grid-template-columns:3.5rem 1.5rem 1fr; gap:.25rem .5rem; align-items:start; font-size:.85rem; padding:.35rem 0; }
+  .an-tl .tm { color:rgba(125,76,111,.6); font-variant-numeric:tabular-nums; font-size:.75rem; padding-top:.1rem; }
+  .an-bad { color:#ba1a1a; } .an-warn { color:#8a5a00; } .an-good { color:#1d6b3a; }
+  .st-booked { background:#d7f0dd; color:#1d6b3a; } .st-failed { background:#ffdad6; color:#93000a; }
+  .st-abandoned { background:#ffdea5; color:#261900; } .st-browsed { background:#eae8e6; color:#574145; }
   .appt-chip { display:inline-flex; align-items:center; gap:.3rem; padding:.2rem .65rem; border-radius:9999px; font-size:.65rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
   .st-pending { background:#ffdea5; color:#261900; }
   .st-accepted { background:#ffd9df; color:#8b1040; }
@@ -139,6 +148,7 @@ tailwind.config = {
       <button class="tab on" data-tab="appointments" role="tab">Appointments <span id="pending-badge" class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-primary text-white text-[10px] tracking-normal" hidden></span></button>
       <button class="tab" data-tab="rewards" role="tab">Rewards</button>
       <button class="tab" data-tab="services" role="tab">Services &amp; Prices</button>
+      <button class="tab" data-tab="analytics" role="tab">Analytics</button>
       <button class="tab" data-tab="settings" role="tab">Settings</button>
     </nav>
   </header>
@@ -213,6 +223,94 @@ tailwind.config = {
       <div id="svc-list" class="space-y-6"></div>
     </section>
 
+    <!-- ===== ANALYTICS TAB ===== -->
+    <section id="tab-analytics" hidden>
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+        <div>
+          <span class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-2 block">Website</span>
+          <h2 class="font-serif text-3xl md:text-4xl text-on-background">Analytics</h2>
+        </div>
+        <div class="flex gap-2 overflow-x-auto items-center">
+          <div id="an-range" class="flex gap-2">
+            <button class="schip" data-range="1">Today</button>
+            <button class="schip on" data-range="7">7 days</button>
+            <button class="schip" data-range="30">30 days</button>
+            <button class="schip" data-range="90">90 days</button>
+          </div>
+          <button id="an-refresh" class="btn btn-soft !min-h-0 !py-2" title="Refresh"><span class="material-symbols-outlined" style="font-size:18px">refresh</span></button>
+        </div>
+      </div>
+      <p id="an-status" class="text-tertiary text-sm mb-4"></p>
+      <div id="an-body" hidden>
+        <div id="an-kpis" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 mb-6"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+            <div class="flex items-center gap-3 mb-1"><span class="material-symbols-outlined text-primary">filter_alt</span><h3 class="font-serif text-xl">Booking funnel</h3></div>
+            <p class="text-tertiary text-xs mb-5">How far visitors get in the booking form. The red number is how many stopped at that step.</p>
+            <div id="an-funnel" class="space-y-4"></div>
+          </div>
+          <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+            <div class="flex items-center gap-3 mb-1"><span class="material-symbols-outlined text-primary">report</span><h3 class="font-serif text-xl">Where people get stuck</h3></div>
+            <p class="text-tertiary text-xs mb-4">Number of visits with each problem. Click one to see those visits.</p>
+            <div id="an-stuck" class="-mx-3"></div>
+          </div>
+        </div>
+        <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6">
+          <div class="flex items-center gap-3 mb-1"><span class="material-symbols-outlined text-primary">bug_report</span><h3 class="font-serif text-xl">Errors</h3></div>
+          <p class="text-tertiary text-xs mb-4">Problems that happened in visitors' browsers. Click one to see the visits it happened in.</p>
+          <div id="an-errors" class="-mx-3"></div>
+        </div>
+        <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-3"><span class="material-symbols-outlined text-primary">event_note</span><h3 class="font-serif text-xl">Booking attempts</h3></div>
+            <div id="an-att-filter" class="flex gap-2 overflow-x-auto">
+              <button class="schip on" data-att="all">All</button>
+              <button class="schip" data-att="booked">Booked</button>
+              <button class="schip" data-att="failed">Failed</button>
+              <button class="schip" data-att="abandoned">Gave up</button>
+            </div>
+          </div>
+          <div id="an-attempts" class="-mx-3"></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+            <h3 class="font-serif text-xl mb-4">Where visitors come from</h3><div id="an-sources" class="space-y-3"></div>
+          </div>
+          <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+            <h3 class="font-serif text-xl mb-4">Sections they reach</h3><div id="an-sections" class="space-y-3"></div>
+          </div>
+          <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+            <h3 class="font-serif text-xl mb-4">What they click</h3><div id="an-clicks" class="space-y-3"></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+            <h3 class="font-serif text-xl mb-4">Devices</h3><div id="an-devices" class="space-y-3"></div>
+          </div>
+          <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+            <h3 class="font-serif text-xl mb-4">Landing page</h3><div id="an-landing" class="space-y-3"></div>
+          </div>
+          <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+            <h3 class="font-serif text-xl mb-4">Busiest hours</h3><div id="an-hours"></div>
+          </div>
+        </div>
+        <div id="an-visits-card" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-3"><span class="material-symbols-outlined text-primary">route</span><h3 class="font-serif text-xl">Visits</h3></div>
+            <div id="an-visit-filter" class="flex items-center gap-2 text-sm" hidden>
+              <span class="text-tertiary">Showing: <b id="an-visit-filter-label"></b></span>
+              <button id="an-visit-filter-clear" class="btn-text">Show all</button>
+            </div>
+          </div>
+          <div id="an-visits" class="-mx-3"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs text-tertiary">
+          <span>Staff browsers (anyone who signed in here) aren't counted.</span>
+          <button id="an-prune" class="btn-text">Delete visits older than 90 days</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== SETTINGS TAB ===== -->
     <section id="tab-settings" hidden>
       <div class="mb-6">
@@ -258,6 +356,17 @@ tailwind.config = {
     </section>
   </main>
 </div>
+
+<!-- ===== VISIT DIALOG (analytics) ===== -->
+<dialog id="visit-dialog" style="max-width:min(40rem, calc(100vw - 2rem))">
+  <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8">
+    <div class="flex items-start justify-between gap-4 mb-4">
+      <div><h2 class="font-serif text-2xl text-on-background">Visit path</h2><p id="visit-meta" class="text-tertiary text-xs mt-1"></p></div>
+      <button id="visit-close" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container shrink-0" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div id="visit-body" class="max-h-[65vh] overflow-y-auto pr-1"></div>
+  </div>
+</dialog>
 
 <!-- ===== MEMBER DIALOG ===== -->
 <dialog id="member-dialog">

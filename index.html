@@ -7,6 +7,7 @@
 <title>New Special Eyebrows &amp; Beauty | The Ethereal Atelier</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,700;1,400&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script src="js/analytics.js"></script>
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <script id="tailwind-config">
 tailwind.config = {
@@ -254,7 +255,7 @@ tailwind.config = {
 </section>
 
 <!-- ===== TESTIMONIALS ===== -->
-<section class="py-20 md:py-32 bg-surface-container-low">
+<section class="py-20 md:py-32 bg-surface-container-low" data-track="Reviews">
   <div class="max-w-screen-2xl mx-auto px-5 md:px-12">
     <div class="mb-14 md:mb-20">
       <span class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-3 block">Client Stories</span>
@@ -562,6 +563,7 @@ tailwind.config = {
 <script src="js/services-data.js"></script>
 <script src="js/email-config.js"></script>
 <script>
+window.track=window.track||function(){};  // analytics may be blocked; booking must still work
 // Service menu: starts with the defaults (js/services-data.js) and is replaced
 // with the live menu from Firebase once it loads (see module script below).
 let SVCS = window.DEFAULT_SERVICES.slice();
@@ -619,6 +621,8 @@ async function loadDay(){
 
 // ---- Modal open/close ----
 function openModal(pre){
+  const src=window.event&&window.event.target&&window.event.target.closest&&window.event.target.closest('button,a,[onclick]');
+  track('bk_open',{from:src?(src.innerText||src.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim().slice(0,50):'',...(pre?{svc:pre}:{})});
   step=1; sel=[]; date=null; time=null; dayOcc=[];
   document.getElementById('slot-msg').classList.add('hidden');
   const now=new Date(); calY=now.getFullYear(); calM=now.getMonth();
@@ -632,6 +636,8 @@ function openModal(pre){
 }
 function closeModal(){
   const m=document.getElementById('bk-modal');
+  if(!m.classList.contains('bk-open')) return;
+  track('bk_close',{s:step});
   m.classList.remove('bk-open');
   setTimeout(()=>{ m.style.display='none'; },280);
   document.body.style.overflow='';
@@ -643,10 +649,22 @@ function nextStep(){
   if(!canGo()) return;
   if(step===4){ sendBooking(); return; }
   step++;
+  track('bk_step',{s:step});
   if(step===4) fillReview();
   sync();
 }
-function prevStep(){ if(step>1){ step--; sync(); } }
+function prevStep(){ if(step>1){ step--; track('bk_back',{s:step}); sync(); } }
+// Why "Continue" is disabled (used by js/analytics.js to spot where people get stuck).
+window.bookingBlockReason=function(){
+  const r={s:step};
+  if(step===1) r.why='No service chosen';
+  else if(step===2) r.why=!date?'No date picked':(!time?'No time picked':'');
+  else if(step===3){
+    const miss=[]; if(!document.getElementById('inp-name').value.trim()) miss.push('name'); if(!document.getElementById('inp-phone').value.trim()) miss.push('phone');
+    r.why='Missing '+miss.join(' & ');
+  }
+  return r;
+};
 function canGo(){
   if(step===1) return sel.length>0;
   if(step===2) return date&&time;
@@ -696,6 +714,7 @@ function renderChips(){
 function toggleSvc(id){
   const i=sel.indexOf(id);
   i>-1?sel.splice(i,1):sel.push(id);
+  track('bk_svc',{id,on:i>-1?0:1});
   const chip=document.getElementById('chip-'+id);
   if(chip) chip.classList.toggle('ssel',sel.includes(id));
   if(time&&!slotAvail(SLOTS.indexOf(time))) time=null;
@@ -725,6 +744,7 @@ function renderCal(){
 }
 function pickDate(y,m,d){
   date=new Date(y,m,d); time=null;
+  track('bk_date',{d:dateKey(date)});
   document.getElementById('time-lbl').textContent=WDAYS[date.getDay()]+', '+MONTHS[m]+' '+d;
   document.getElementById('slot-msg').classList.add('hidden');
   renderCal(); renderSlots(); sync(); loadDay();
@@ -746,12 +766,13 @@ function renderSlots(){
   if(!date){ g.innerHTML='<p class="text-tertiary/60 text-sm italic">Select a date to see available times.</p>'; return; }
   if(dayLoading){ g.innerHTML='<p class="text-tertiary/60 text-sm italic">Checking availability…</p>'; return; }
   const open=SLOTS.filter((t,i)=>slotAvail(i)).length;
+  if(!open&&g.dataset.full!==dateKey(date)){ g.dataset.full=dateKey(date); track('bk_full',{d:dateKey(date)}); }
   g.innerHTML=open?SLOTS.map((t,i)=>{
     const ok=slotAvail(i);
     return '<button class="tslot'+(time===t?' tsel':'')+(ok?'':' tdis')+'"'+(ok?' onclick="pickTime(\''+t+'\')"':' disabled aria-disabled="true" title="Unavailable"')+'>'+t+'</button>';
   }).join(''):'<p class="text-tertiary/60 text-sm italic">No times left on this day — please choose another date.</p>';
 }
-function pickTime(t){ time=t; renderSlots(); sync(); }
+function pickTime(t){ time=t; track('bk_time',{tm:t}); renderSlots(); sync(); }
 
 // ---- Review ----
 function fillReview(){
@@ -782,7 +803,8 @@ async function sendBooking(){
   const notes  = document.getElementById('inp-notes').value.trim();
   const range  = timeRange();
 
-  if(!window.BookingAPI) return fail();   // Firebase unreachable — ask them to call
+  track('bk_submit',{n:chosen.length,total:getTotal(),d:dateKey(date),tm:time});
+  if(!window.BookingAPI){ track('bk_fail',{r:'offline',m:'Booking system not loaded'}); return fail(); }   // Firebase unreachable — ask them to call
 
   // 1 — Save the request (blocks the time for everyone else)
   let apptId;
@@ -794,6 +816,7 @@ async function sendBooking(){
       date: dateKey(date), startIdx: SLOTS.indexOf(time), slotCount: needSlots(), timeLabel: range,
     });
   }catch(err){
+    track('bk_fail',{r:err.code||'error',m:String(err.message||err).slice(0,200)});
     console.error('Booking error:', err);
     if(err.code==='slot-taken'){
       bn.textContent='Request Booking';
@@ -807,7 +830,8 @@ async function sendBooking(){
 
   // 2 — Emails (salon alert + "request received" to the client). The booking
   // is already saved, so an email problem doesn't stop the success screen.
-  await window.sendBookingEmail('new', apptId);
+  track('bk_ok',{id:apptId,total:getTotal()});
+  track('bk_email',{r:await window.sendBookingEmail('new', apptId)});
 
   step = 5;
   document.getElementById('success-line').textContent = dShort+', '+range;
