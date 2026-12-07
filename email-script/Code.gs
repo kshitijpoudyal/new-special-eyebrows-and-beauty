@@ -11,7 +11,12 @@
 
 // ===================== SETTINGS =====================
 const PROJECT_ID  = 'new-special-eyebrows';           // Firebase project id
-const OWNER_EMAIL = 'YOUR_SALON_EMAIL@gmail.com';     // where new-request alerts go
+// Where new-request alerts go (add or remove addresses as needed).
+const OWNER_EMAILS = [
+  'adhikary.prabhat2022@gmail.com',
+  'kshitijsubscribe@gmail.com',
+];
+const OWNER_EMAIL = OWNER_EMAILS.join(',');           // MailApp accepts a comma-separated list
 const BUSINESS    = 'New Special Eyebrows & Beauty';
 const PHONE       = '804-882-2942';
 const ADMIN_URL   = '';                               // optional, e.g. https://yoursite.com/admin.html

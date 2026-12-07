@@ -64,7 +64,7 @@ The website only sends the booking's ID. The script looks the booking up in Fire
 **Setup (about 5 minutes):**
 1. Sign in to <https://script.google.com> with **the same Google account that owns the Firebase project** and click **New project**.
 2. Replace the contents of `Code.gs` with `email-script/Code.gs` from this repo.
-   At the top, set `OWNER_EMAIL` to the inbox that should receive new requests. Optionally set `ADMIN_URL`.
+   At the top, `OWNER_EMAILS` lists the inboxes that receive new requests (add or remove addresses as needed). Optionally set `ADMIN_URL`.
 3. Click ⚙ **Project Settings** and tick **Show "appsscript.json" manifest file in editor**.
    Then back in the editor, replace `appsscript.json` with `email-script/appsscript.json`.
 4. Select the `testSetup` function and click **▶ Run**. Allow the permissions it asks for: Gmail sending, external requests and Firestore.
