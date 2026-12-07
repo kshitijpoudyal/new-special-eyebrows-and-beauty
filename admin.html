@@ -227,6 +227,14 @@ tailwind.config = {
         </div>
         <button class="btn btn-primary self-start md:self-end">Save booking settings</button>
       </form>
+      <form id="notify-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6 flex flex-col md:flex-row md:items-end gap-6" novalidate>
+        <div class="flex-1">
+          <div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-primary">notifications</span><h3 class="font-serif text-xl">Notifications</h3></div>
+          <div class="e-group max-w-lg"><label class="e-label mb-1" for="set-owner-emails">Emails that get new booking requests</label><textarea id="set-owner-emails" class="e-input" rows="3" placeholder="one email per line"></textarea></div>
+          <p class="text-tertiary text-xs mt-3 max-w-lg">One per line (or separated by commas). Every address here is emailed when a customer requests a booking, and customers' replies go to them too. Leave empty to use the addresses set in the email script.</p>
+        </div>
+        <button class="btn btn-primary self-start md:self-end">Save notification emails</button>
+      </form>
       <p class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-4">Rewards</p>
       <form id="settings-form" class="grid grid-cols-1 md:grid-cols-2 gap-6" novalidate>
         <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom space-y-6">

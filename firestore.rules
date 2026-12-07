@@ -53,6 +53,11 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // Private settings (e.g. who gets booking alerts): admins only.
+    match /private/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // Rewards members contain personal info: admins only.
     match /members/{id} {
       allow read, write: if isAdmin();

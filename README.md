@@ -64,7 +64,7 @@ The website only sends the booking's ID. The script looks the booking up in Fire
 **Setup (about 5 minutes):**
 1. Sign in to <https://script.google.com> with **the same Google account that owns the Firebase project** and click **New project**.
 2. Replace the contents of `Code.gs` with `email-script/Code.gs` from this repo.
-   At the top, `OWNER_EMAILS` lists the inboxes that receive new requests (add or remove addresses as needed). Optionally set `ADMIN_URL`.
+   At the top, `OWNER_EMAILS` is the fallback list of inboxes that receive new requests. You can change who gets them anytime in **admin → Settings → Notifications** without touching the script. Optionally set `ADMIN_URL`.
 3. Click ⚙ **Project Settings** and tick **Show "appsscript.json" manifest file in editor**.
    Then back in the editor, replace `appsscript.json` with `email-script/appsscript.json`.
 4. Select the `testSetup` function and click **▶ Run**. Allow the permissions it asks for: Gmail sending, external requests and Firestore.
@@ -101,7 +101,7 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - Every action is saved in the member's *Recent activity*.
 - **Services & Prices**: edit a row (name, category, price, **duration**) and click **Save changes**. Use the **Live** checkbox to hide or show a service, the arrows to reorder, and the bin icon to delete.
   Luxe Facial, Brow Tint and Basic Henna have their own cards on the website. Any new service outside Threading appears under **More Services**.
-- **Settings**: booking capacity, plus reward rules (punch-card size and reward, points per $1, and points needed to redeem with their $ value).
+- **Settings**: booking capacity, **notification emails** (who gets new booking requests; empty = the list in the email script), plus reward rules (punch-card size and reward, points per $1, and points needed to redeem with their $ value).
 
 > **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments` and `slots`. Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
 

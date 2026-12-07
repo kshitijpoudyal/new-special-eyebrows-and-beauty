@@ -124,6 +124,10 @@ function startListeners() {
     booking = { ...window.DEFAULT_BOOKING, ...(snap.exists() ? snap.data() : {}) };
     $('set-capacity').value = booking.capacity;
   }, onErr));
+  // Admin-only doc (not under /settings, which is public) read by the email script.
+  unsubs.push(onSnapshot(doc(db, 'private', 'notifications'), (snap) => {
+    $('set-owner-emails').value = ((snap.exists() && snap.data().ownerEmails) || []).join('\n');
+  }, onErr));
   unsubs.push(onSnapshot(doc(db, 'settings', 'rewards'), (snap) => {
     rules = { ...window.DEFAULT_REWARDS, ...(snap.exists() ? snap.data() : {}) };
     fillSettings(); renderDetail();
@@ -778,5 +782,18 @@ $('booking-form').addEventListener('submit', async (e) => {
   await busy(e.submitter || $('booking-form').querySelector('button'), async () => {
     await setDoc(doc(db, 'settings', 'booking'), { capacity });
     toast(`Saved — up to ${capacity} customer${capacity > 1 ? 's' : ''} at the same time.`);
+  });
+});
+
+$('notify-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const list = [...new Set($('set-owner-emails').value.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  const bad = list.filter((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (bad.length) return toast(`Not a valid email: ${bad.join(', ')}`, true);
+  if (list.length > 10) return toast('Use at most 10 emails.', true);
+  await busy(e.submitter || $('notify-form').querySelector('button'), async () => {
+    await setDoc(doc(db, 'private', 'notifications'), { ownerEmails: list });
+    toast(list.length ? `Saved — new requests go to ${list.length} email${list.length > 1 ? 's' : ''}.`
+      : 'Saved — using the emails set in the email script.');
   });
 });
