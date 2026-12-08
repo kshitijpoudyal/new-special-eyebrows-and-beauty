@@ -18,7 +18,7 @@ const OWNER_EMAILS = [
   'kshitijsubscribe@gmail.com',
 ];
 const BUSINESS    = 'New Special Eyebrows & Beauty';
-const PHONE       = '804-882-2942';
+const PHONE       = '804-536-4631';
 const ADMIN_URL   = 'https://www.newspecialeyebrows.com/admin.html';                               // optional, e.g. https://yoursite.com/admin.html
 // ====================================================
 

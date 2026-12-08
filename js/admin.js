@@ -499,7 +499,7 @@ let naSel = [];
 let naOcc = [];        // bookings per slot on the chosen date
 let naCapacity = 1;
 const naServices = () => services.filter((s) => s.active !== false);
-const naMinutes = () => naSel.reduce((t, id) => t + (Number(services.find((s) => s.id === id)?.duration) || 30), 0);
+const naMinutes = () => naSel.reduce((t, id) => t + window.serviceMinutes(services.find((s) => s.id === id)), 0);
 const naTotal = () => round2(naSel.reduce((t, id) => t + (Number(services.find((s) => s.id === id)?.price) || 0), 0));
 
 $('new-appt-btn').addEventListener('click', () => openNewAppt({}));
@@ -520,7 +520,7 @@ function openNewAppt({ date, idx }) {
 }
 function renderNaServices() {
   const list = naServices();
-  $('na-svcs').innerHTML = list.length ? list.map((s) => `<button type="button" class="schip${naSel.includes(s.id) ? ' on' : ''}" data-id="${esc(s.id)}" aria-pressed="${naSel.includes(s.id)}">${esc(s.name)} · ${money(s.price)} · ${Number(s.duration) || 30}m</button>`).join('')
+  $('na-svcs').innerHTML = list.length ? list.map((s) => `<button type="button" class="schip${naSel.includes(s.id) ? ' on' : ''}" data-id="${esc(s.id)}" aria-pressed="${naSel.includes(s.id)}">${esc(s.name)} · ${money(s.price)} · ${window.serviceMinutes(s)}m</button>`).join('')
     : '<p class="text-tertiary text-sm italic">No services yet. Add them in Services &amp; Prices.</p>';
   const n = naSel.length, mins = naMinutes();
   $('na-sum-cnt').textContent = n ? `${n} service${n > 1 ? 's' : ''}` : 'No services';
@@ -625,7 +625,7 @@ $('new-appt-form').addEventListener('submit', async (e) => {
     const b = writeBatch(db);
     b.set(ref, {
       name, phone, email: email || null, notes: $('na-notes').value.trim(),
-      services: chosen.map((s) => ({ id: s.id, name: s.name, price: Number(s.price) || 0, duration: Number(s.duration) || 30 })),
+      services: chosen.map((s) => ({ id: s.id, name: s.name, price: Number(s.price) || 0, duration: window.serviceMinutes(s) })),
       total: naTotal(), duration: minutes, date, startIdx: idx, slotCount,
       timeLabel: window.slotLabel(idx) + ' – ' + window.slotEndLabel(idx + slotCount),
       slotIds: slotIds.map((x) => x.id), status: 'accepted', source: 'staff',
@@ -1049,7 +1049,7 @@ function renderServices() {
           <div class="e-group col-span-12 sm:col-span-4"><label class="e-label mb-1">Name</label><input class="e-input f-name" value="${esc(s.name)}"/></div>
           <div class="e-group col-span-4 sm:col-span-2"><label class="e-label mb-1">Category</label><select class="e-input f-cat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}"${k === s.cat ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
           <div class="e-group col-span-4 sm:col-span-2"><label class="e-label mb-1">Price ($)</label><input class="e-input f-price" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(s.price)}"/></div>
-          <div class="e-group col-span-4 sm:col-span-2"><label class="e-label mb-1">Duration</label><select class="e-input f-dur">${durOptions(Number(s.duration) || 30)}</select></div>
+          <div class="e-group col-span-4 sm:col-span-2"><label class="e-label mb-1">Duration</label><select class="e-input f-dur">${durOptions(window.serviceMinutes(s))}</select></div>
           <div class="col-span-12 sm:col-span-2 flex items-center justify-end gap-1">
             <label class="flex items-center gap-1.5 text-xs text-tertiary mr-auto sm:mr-1 cursor-pointer" title="Show on website"><input type="checkbox" class="f-active rounded text-primary focus:ring-primary/30" ${s.active !== false ? 'checked' : ''}/>Live</label>
             <button class="p-1.5 rounded-full hover:bg-surface-container disabled:opacity-30" data-svc="up" ${i === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${esc(s.name)} up"><span class="material-symbols-outlined" style="font-size:18px">arrow_upward</span></button>
