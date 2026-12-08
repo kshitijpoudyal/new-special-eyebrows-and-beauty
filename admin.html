@@ -150,6 +150,7 @@ tailwind.config = {
       <button class="tab" data-tab="services" role="tab">Services &amp; Prices</button>
       <button class="tab" data-tab="analytics" role="tab">Analytics</button>
       <button class="tab" data-tab="settings" role="tab">Settings</button>
+      <button class="tab" data-tab="team" role="tab" hidden><span class="material-symbols-outlined" style="font-size:16px">shield_person</span> Team</button>
     </nav>
   </header>
 
@@ -221,6 +222,39 @@ tailwind.config = {
       </form>
 
       <div id="svc-list" class="space-y-6"></div>
+    </section>
+
+    <!-- ===== NO ACCESS (staff login without any features) ===== -->
+    <section id="tab-none" hidden>
+      <div class="bg-surface-container-lowest rounded-[2rem] p-8 md:p-10 ambient-bloom max-w-lg mx-auto text-center">
+        <span class="material-symbols-outlined text-primary/40" style="font-size:48px">lock</span>
+        <h2 class="font-serif text-2xl text-on-background mt-4 mb-2">No access yet</h2>
+        <p class="text-tertiary text-sm">You're signed in, but the owner hasn't turned on any sections for this account. Ask them to give you access in <b>Team</b>. This page updates on its own when they do.</p>
+      </div>
+    </section>
+
+    <!-- ===== TEAM TAB (super admin only) ===== -->
+    <section id="tab-team" hidden>
+      <div class="mb-6">
+        <span class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-2 block">Super admin</span>
+        <h2 class="font-serif text-3xl md:text-4xl text-on-background">Team &amp; access</h2>
+        <p class="text-tertiary text-sm mt-2 max-w-2xl">Choose which staff logins can use the admin page, and which sections each one sees. Only you (<b id="super-email"></b>) can see this tab, and you always have every section. Changes apply right away.</p>
+      </div>
+      <form id="team-add-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6" novalidate>
+        <div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-primary">person_add</span><h3 class="font-serif text-xl">Add a staff account</h3></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
+          <div class="e-group"><label class="e-label mb-1" for="team-email">Email</label><input id="team-email" class="e-input" type="email" autocomplete="off" required/></div>
+          <div class="e-group"><label class="e-label mb-1" for="team-pass">Password <span style="opacity:.5;font-weight:400;text-transform:none;letter-spacing:0">(to create their login; leave empty if they already have one)</span></label><input id="team-pass" class="e-input" type="text" autocomplete="new-password" minlength="6"/></div>
+        </div>
+        <p class="e-label mt-6 mb-2">Sections they can use</p>
+        <div id="team-add-features" class="flex flex-wrap gap-2"></div>
+        <button class="btn btn-primary mt-6">Add account</button>
+      </form>
+      <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
+        <div class="flex items-center gap-3 mb-1"><span class="material-symbols-outlined text-primary">group</span><h3 class="font-serif text-xl">Staff accounts</h3></div>
+        <p class="text-tertiary text-xs mb-4">Tap a section to turn it on or off for that account.</p>
+        <div id="team-list" class="space-y-3"></div>
+      </div>
     </section>
 
     <!-- ===== ANALYTICS TAB ===== -->

@@ -2,28 +2,42 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ⚠️ Replace with the email(s) of your admin login(s) created in
-    // Firebase console → Authentication → Users.
-    function isAdmin() {
-      return request.auth != null
-        && request.auth.token.email in ['admin@eyebrows.com'];
+    // ── Staff access ────────────────────────────────────────────────
+    // The SUPER ADMIN can do everything, and is the only one who can give
+    // other staff logins access (admin.html → Team). Keep this email the
+    // same as SUPER_ADMIN in js/admin.js.
+    function signedIn() { return request.auth != null && request.auth.token.email is string; }
+    function isSuper() { return signedIn() && request.auth.token.email == 'admin@eyebrows.com'; }
+
+    // Other staff: access/{email} = { features: { appointments, rewards,
+    // services, analytics, settings: true/false } }, set by the super admin.
+    function can(feature) {
+      return isSuper() || (signedIn()
+        && exists(/databases/$(database)/documents/access/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/access/$(request.auth.token.email)).data.get('features', {}).get(feature, false) == true);
+    }
+
+    // Who has access: only the super admin manages it; staff can read their own.
+    match /access/{email} {
+      allow read: if isSuper() || (signedIn() && request.auth.token.email == email);
+      allow write: if isSuper();
     }
 
     // Service menu, reward rules & booking settings: anyone can read (public site), only admins edit.
     match /services/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if can('services');
     }
     match /settings/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if can('settings') || can('services');   // "Load default services" also creates these
     }
 
     // Booking requests contain personal info: anyone may *submit* a pending
     // request (validated below), only admins can read, accept or reject.
     match /appointments/{id} {
-      allow read, update, delete: if isAdmin();
-      allow create: if isAdmin() || validNewAppointment(request.resource.data);
+      allow read, update, delete: if can('appointments');
+      allow create: if can('appointments') || validNewAppointment(request.resource.data);
     }
     function validNewAppointment(d) {
       return d.keys().hasOnly(['name', 'phone', 'email', 'notes', 'services', 'total', 'duration',
@@ -45,19 +59,19 @@ service cloud.firestore {
     // appointment that lists it; existing blocks can't be overwritten.
     match /slots/{id} {
       allow read: if true;
-      allow create: if isAdmin() || (
+      allow create: if can('appointments') || (
         request.resource.data.keys().hasOnly(['date', 'idx', 'seat', 'appt'])
         && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appt)).data.status == 'pending'
         && id in getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appt)).data.slotIds
       );
-      allow update, delete: if isAdmin();
+      allow update, delete: if can('appointments');
     }
 
     // Visitor analytics (js/analytics.js): one doc per website visit, no
     // personal info. Visitors can only write their own visit doc (random id);
     // only admins can read or delete them.
     match /visits/{id} {
-      allow read, delete: if isAdmin();
+      allow read, delete: if can('analytics');
       allow create: if id.matches('^[a-z0-9]{20}$') && validVisit(request.resource.data);
       allow update: if validVisit(request.resource.data)
         && request.resource.data.vid == resource.data.vid
@@ -77,14 +91,14 @@ service cloud.firestore {
 
     // Private settings (e.g. who gets booking alerts): admins only.
     match /private/{id} {
-      allow read, write: if isAdmin();
+      allow read, write: if can('settings');
     }
 
     // Rewards members contain personal info: admins only.
     match /members/{id} {
-      allow read, write: if isAdmin();
+      allow read, write: if can('rewards');
       match /history/{entry} {
-        allow read, write: if isAdmin();
+        allow read, write: if can('rewards');
       }
     }
   }

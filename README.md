@@ -32,10 +32,12 @@ Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is c
    (No public sign-up exists, so only accounts you create here can log in.)
 4. **Web config**: open *Project settings → General → Your apps* and add a **Web app** (`</>`).
    Copy the `firebaseConfig` values into `js/firebase-config.js`.
-5. **Admin allowlist**: in `firestore.rules`, replace `admin@example.com` with the email from step 3.
-   For several admins, use `['owner@gmail.com', 'manager@gmail.com']`.
+5. **Super admin**: the login `admin@eyebrows.com` is the super admin: it sees every section and is the only one who can give other staff access (**Team** tab).
+   To use a different email, change it in **both** `firestore.rules` (`isSuper()`) and `js/admin.js` (`SUPER_ADMIN`).
 6. **Deploy the rules** using either option:
-   - Console: *Firestore → Rules*. Paste the contents of `firestore.rules` and click **Publish**.
+   - Console: open <https://console.firebase.google.com/project/new-special-eyebrows/firestore/rules>
+     (or *Build → Firestore Database → **Rules** tab*). Select everything in the editor, delete it, paste the **whole** contents of `firestore.rules`, and click **Publish**.
+     Rules take up to a minute to apply. Do this again whenever `firestore.rules` changes.
    - CLI:
      ```bash
      npm i -g firebase-tools
@@ -111,6 +113,11 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - Where visitors come from (Google, Facebook, direct, `utm_source` links), sections reached, clicks (Call, Map, Book…), devices, landing page and busiest hours.
   - Click any problem, source or number to list just those visits. No names, phones or emails are stored in analytics.
   - Your own visits aren't counted: once you sign in to admin in a browser, that browser is ignored. **Delete visits older than 90 days** keeps the database small.
+- **Team** (super admin only): add staff accounts and choose which sections each one sees: Appointments, Rewards, Services & Prices, Analytics, Settings.
+  - **Add a staff account**: enter their email and a password to create their login (or leave the password empty if the login already exists), pick sections, and click **Add account**.
+  - Tap a section on an account to turn it on or off. It changes on their screen right away, and the database rules enforce it too, so hidden sections can't be reached another way.
+  - **Reset password** emails them a link to choose a new password. **Remove** takes away all access.
+  - A login with no sections can sign in but sees only a "No access yet" message.
 - **Settings**: booking capacity, **notification emails** (who gets new booking requests; empty = the list in the email script), plus reward rules (punch-card size and reward, points per $1, and points needed to redeem with their $ value).
 
 > **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics) and `private` (notification emails). Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
