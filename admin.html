@@ -103,6 +103,10 @@ tailwind.config = {
   #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
   #toast-close { opacity:.75; transition:opacity .2s, background .2s; }
   #toast-close:hover, #toast-close:focus-visible { opacity:1; background:rgba(255,255,255,.18); }
+  .notify-opt { display:inline-flex; align-items:center; gap:.5rem; font-size:.8rem; font-weight:600; color:#574145; cursor:pointer; user-select:none; }
+  .notify-opt input { width:1.05rem; height:1.05rem; border-radius:.3rem; border:1.5px solid #8a7175; color:#a82a55; cursor:pointer; }
+  .notify-opt input:focus { box-shadow:0 0 0 2px #fff, 0 0 0 4px rgba(168,42,85,.35); }
+  .notify-none { display:inline-flex; align-items:center; gap:.35rem; font-size:.75rem; color:rgba(87,65,69,.7); }
 </style>
 </head>
 <body class="bg-surface min-h-screen selection:bg-primary-fixed selection:text-on-primary-fixed-variant">
