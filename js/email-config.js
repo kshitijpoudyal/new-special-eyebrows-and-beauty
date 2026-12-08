@@ -3,7 +3,7 @@
 // Paste the Web app URL from your Apps Script deployment below.
 // Setup steps: README.md → "Emails (free, via Gmail)". Script: email-script/Code.gs
 // ====================================================
-window.EMAIL_SCRIPT_URL = 'YOUR_APPS_SCRIPT_URL'; // https://script.google.com/macros/s/…/exec
+window.EMAIL_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwJ3KSmFgGj-UxDQkEOQt_7cWlFSXbLGIlfNBc_sPImBZtqMwY_6Vj4vfhd3oSdYh9qdg/exec'; // https://script.google.com/macros/s/…/exec
 
 /**
  * Asks the email script to send the emails for a booking.
