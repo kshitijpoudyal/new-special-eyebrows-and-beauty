@@ -118,7 +118,9 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - Each card has Call / Text / Email links. If the phone number belongs to a rewards member, a tag opens their rewards card.
 - **What customers see after booking**: a confirmation screen with their date, time, services, total and a short reference number, what happens next, buttons to add it to Google Calendar or Apple / Outlook (.ics, with a 2-hour reminder), directions and the phone number.
 - **How times are blocked**
-  - The website offers 30-minute start times from 9:00 AM to 6:00 PM (closed Sundays). The studio closes at 6:30 PM.
+  - **Settings → Store hours** sets the opening and closing time for each day (or marks it closed). It's saved in Firestore (`settings/hours`) and used for the **Hours** section of the website, the booking calendar (closed days can't be picked) and the admin calendar.
+  - The website offers 30-minute start times from opening; a booking has to finish by closing. Until store hours are saved, the defaults in `js/services-data.js` are used (Mon–Sat 11:00 AM – 7:00 PM, Sunday closed, from the Google Maps listing).
+  - Changing the hours doesn't move or cancel bookings already made; they still show in the admin calendar.
   - A request blocks enough 30-minute slots to cover the total duration of the services picked. For example, a 60-min Luxe Facial at 10:00 blocks 10:00 and 10:30.
   - **Pending and accepted** requests block their time. **Declined and cancelled** ones release it.
   - **Settings → Booking** sets how many customers you can take at the same time. A time is unavailable once that many bookings overlap it.

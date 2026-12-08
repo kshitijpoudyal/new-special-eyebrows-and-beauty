@@ -385,8 +385,10 @@
               <div class="w-11 h-11 bg-primary/10 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-primary" style="font-size:1.25rem">schedule</span></div>
               <div>
                 <p class="text-secondary uppercase text-xs tracking-widest font-bold mb-2">Hours</p>
-                <p class="text-on-background text-base">Mon – Sat: <span class="font-semibold">9:00 AM – 7:00 PM</span></p>
-                <p class="text-tertiary text-base italic">Sunday: Closed</p>
+                <div id="hours-list"><!-- filled from js/services-data.js / Firebase (admin → Settings → Store hours) -->
+                  <p class="text-on-background text-base">Mon – Sat: <span class="font-semibold">11:00 AM – 7:00 PM</span></p>
+                  <p class="text-tertiary text-base italic">Sunday: Closed</p>
+                </div>
               </div>
             </div>
           </div>
@@ -645,11 +647,25 @@ function renderBento(){
   document.getElementById('more-list').innerHTML=extra.map(row).join('');
 }
 renderBento();
+// Store hours: defaults from js/services-data.js, replaced by settings/hours from Firebase.
+function renderHours(){
+  document.getElementById('hours-list').innerHTML=window.hoursSummary().map(g=>g.time==='Closed'
+    ?'<p class="text-tertiary text-base italic">'+esc(g.days)+': Closed</p>'
+    :'<p class="text-on-background text-base">'+esc(g.days)+': <span class="font-semibold">'+esc(g.time)+'</span></p>').join('');
+}
+renderHours();
+window.addEventListener('hours-change',()=>{
+  renderHours();
+  if(document.getElementById('bk-modal').classList.contains('bk-open')){
+    if(date&&window.isClosedDay(date)){ date=null; time=null; document.getElementById('time-lbl').textContent='Choose a date first'; }
+    if(time!==null&&!slotAvail(time)) time=null;
+    renderCal(); renderSlots(); sync();
+  }
+});
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const WDAYS  = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-const SLOTS  = window.SLOT_LABELS;
 
-let step=1, sel=[], date=null, time=null, calY, calM;
+let step=1, sel=[], date=null, time=null, calY, calM;   // time = slot index (0 = 9:00 AM)
 // Availability for the picked date (from Firebase): occ[i] = bookings in slot i.
 let dayOcc=[], capacity=(window.DEFAULT_BOOKING||{}).capacity||1, dayLoading=false;
 
@@ -657,13 +673,15 @@ const svcDur=s=>Number(s&&s.duration)||30;
 const totalMinutes=()=>sel.reduce((t,id)=>t+svcDur(SVCS.find(x=>x.id===id)),0);
 const needSlots=()=>window.slotsFor(totalMinutes());
 const dateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-function timeRange(){ const i=SLOTS.indexOf(time); return i<0?'':time+' – '+window.slotEndLabel(i+needSlots()); }
+function timeRange(){ return time===null?'':window.slotLabel(time)+' – '+window.slotEndLabel(time+needSlots()); }
 function slotAvail(i){
   const n=needSlots();
-  if(i+n>SLOTS.length) return false;                       // would run past closing
-  if(date&&date.toDateString()===new Date().toDateString()){ // no past times today
+  if(!date) return false;
+  const r=window.daySlotRange(date);
+  if(i<r.first||i+n>r.end) return false;                   // before opening / would run past closing
+  if(date.toDateString()===new Date().toDateString()){      // no past times today
     const now=new Date(), mins=now.getHours()*60+now.getMinutes();
-    if(9*60+i*30<=mins) return false;
+    if(window.slotMinutes(i)<=mins) return false;
   }
   for(let j=i;j<i+n;j++) if((dayOcc[j]||0)>=capacity) return false;
   return true;
@@ -677,7 +695,7 @@ async function loadDay(){
     if(date!==d) return;                                    // user picked another date meanwhile
     dayOcc=r.occ; capacity=r.capacity;
   }catch(e){ console.warn('Could not load availability',e); }
-  finally{ if(date===d){ dayLoading=false; if(time&&!slotAvail(SLOTS.indexOf(time))) time=null; renderSlots(); sync(); } }
+  finally{ if(date===d){ dayLoading=false; if(time!==null&&!slotAvail(time)) time=null; renderSlots(); sync(); } }
 }
 
 // ---- Modal open/close ----
@@ -703,7 +721,7 @@ let lastFocus=null;
 async function requestClose(){
   const m=document.getElementById('bk-modal');
   if(!m.classList.contains('bk-open')) return;
-  if(step<5&&(sel.length||date||time)){
+  if(step<5&&(sel.length||date||time!==null)){
     const {confirmDialog}=await import('./js/confirm-dialog.js');
     const ok=await confirmDialog({title:'Leave booking?',message:'Your selected services and time won’t be saved.',confirmText:'Leave',cancelText:'Keep booking',danger:true,icon:'event_busy'});
     if(!ok) return;
@@ -759,7 +777,7 @@ function prevStep(){ if(step>1){ step--; track('bk_back',{s:step}); sync(); } }
 window.bookingBlockReason=function(){
   const r={s:step};
   if(step===1) r.why='No service chosen';
-  else if(step===2) r.why=!date?'No date picked':(!time?'No time picked':'');
+  else if(step===2) r.why=!date?'No date picked':(time===null?'No time picked':'');
   else if(step===3){
     const miss=Object.keys(detailErrors());
     r.why=miss.length?'Check '+miss.join(' & '):'';
@@ -768,7 +786,7 @@ window.bookingBlockReason=function(){
 };
 function canGo(){
   if(step===1) return sel.length>0;
-  if(step===2) return date&&time;
+  if(step===2) return date&&time!==null;
   return true;   // step 3 is checked on click, with a message next to each field
 }
 // ---- Details validation ----
@@ -850,7 +868,7 @@ function toggleSvc(id){
   track('bk_svc',{id,on:i>-1?0:1});
   const chip=document.getElementById('chip-'+id);
   if(chip){ chip.classList.toggle('ssel',sel.includes(id)); chip.setAttribute('aria-pressed',String(sel.includes(id))); }
-  if(time&&!slotAvail(SLOTS.indexOf(time))) time=null;
+  if(time!==null&&!slotAvail(time)) time=null;
   renderSlots();
   sync();
 }
@@ -867,7 +885,7 @@ function renderCal(){
   for(let i=0;i<first;i++) html+='<div></div>';
   for(let d=1;d<=days;d++){
     const dt=new Date(calY,calM,d);
-    const dis=dt<today||dt>maxD||dt.getDay()===0;
+    const dis=dt<today||dt>maxD||window.isClosedDay(dt);
     const tod=dt.getTime()===today.getTime();
     const isel=date&&dt.toDateString()===date.toDateString();
     const cls='cday mx-auto'+(dis?' cdis':'')+(tod&&!isel?' ctod':'')+(isel?' csel':'');
@@ -907,17 +925,18 @@ function renderSlots(){
   const g=document.getElementById('time-grid');
   if(!date){ g.innerHTML='<p class="text-tertiary/70 text-sm italic">Select a date to see available times.</p>'; return; }
   if(dayLoading){ g.innerHTML='<p class="text-tertiary/70 text-sm italic flex items-center gap-2"><span class="spin" style="border-color:rgba(168,42,85,.25);border-top-color:#a82a55;margin:0"></span>Checking availability…</p>'; return; }
-  const open=SLOTS.filter((t,i)=>slotAvail(i)).length;
+  const idxs=window.daySlots(date);
+  const open=idxs.filter(slotAvail).length;
   if(!open&&g.dataset.full!==dateKey(date)){ g.dataset.full=dateKey(date); track('bk_full',{d:dateKey(date)}); }
   // Grouped into Morning / Afternoon / Evening so the list is quicker to scan.
-  const grp=i=>{ const h=9+Math.floor(i/2); return h<12?'Morning':h<17?'Afternoon':'Evening'; };
+  const grp=i=>{ const h=Math.floor(window.slotMinutes(i)/60); return h<12?'Morning':h<17?'Afternoon':'Evening'; };
   let last='';
-  g.innerHTML=open?SLOTS.map((t,i)=>{
-    const ok=slotAvail(i), head=grp(i)!==last?'<p class="tgrp-lbl">'+(last=grp(i))+'</p>':'';
-    return head+'<button type="button" class="tslot'+(time===t?' tsel':'')+(ok?'':' tdis')+'"'+(ok?' aria-pressed="'+(time===t)+'" onclick="pickTime(\''+t+'\')"':' disabled aria-label="'+t+' unavailable"')+'>'+t+'</button>';
+  g.innerHTML=open?idxs.map(i=>{
+    const t=window.slotLabel(i), ok=slotAvail(i), head=grp(i)!==last?'<p class="tgrp-lbl">'+(last=grp(i))+'</p>':'';
+    return head+'<button type="button" class="tslot'+(time===i?' tsel':'')+(ok?'':' tdis')+'"'+(ok?' aria-pressed="'+(time===i)+'" onclick="pickTime('+i+')"':' disabled aria-label="'+t+' unavailable"')+'>'+t+'</button>';
   }).join(''):'<p class="text-tertiary/70 text-sm italic">No times left on this day. Please choose another date.</p>';
 }
-function pickTime(t){ time=t; track('bk_time',{tm:t}); renderSlots(); sync(); }
+function pickTime(i){ time=i; track('bk_time',{tm:window.slotLabel(i)}); renderSlots(); sync(); }
 
 // ---- Review ----
 function fillReview(){
@@ -949,7 +968,7 @@ async function sendBooking(){
   const notes  = document.getElementById('inp-notes').value.trim();
   const range  = timeRange();
 
-  track('bk_submit',{n:chosen.length,total:getTotal(),d:dateKey(date),tm:time});
+  track('bk_submit',{n:chosen.length,total:getTotal(),d:dateKey(date),tm:window.slotLabel(time)});
   if(!window.BookingAPI){ track('bk_fail',{r:'offline',m:'Booking system not loaded'}); return fail(); }   // Firebase unreachable — ask them to call
 
   // 1 — Save the request (blocks the time for everyone else)
@@ -959,7 +978,7 @@ async function sendBooking(){
       name, phone, email: clientEmail || null, notes,
       services: chosen.map(s=>({ id:s.id, name:s.name, price:Number(s.price)||0, duration:svcDur(s) })),
       total: getTotal(), duration: totalMinutes(),
-      date: dateKey(date), startIdx: SLOTS.indexOf(time), slotCount: needSlots(), timeLabel: range,
+      date: dateKey(date), startIdx: time, slotCount: needSlots(), timeLabel: range,
     });
   }catch(err){
     track('bk_fail',{r:err.code||'error',m:String(err.message||err).slice(0,200)});
@@ -980,7 +999,7 @@ async function sendBooking(){
   track('bk_email',{r:await window.sendBookingEmail('new', apptId)});
 
   delete bn.dataset.busy;
-  showSuccess({ id: apptId, name, email: clientEmail, chosen, total: getTotal(), date: new Date(date), startIdx: SLOTS.indexOf(time), minutes: needSlots()*30, range });
+  showSuccess({ id: apptId, name, email: clientEmail, chosen, total: getTotal(), date: new Date(date), startIdx: time, minutes: needSlots()*30, range });
 }
 
 // ---- Success: the "you did it" moment ----
@@ -1174,6 +1193,11 @@ if (db) {
       return ref.id;
     },
   };
+
+  // Store hours (admin → Settings → Store hours). Without the doc, the defaults stay.
+  getDoc(doc(db, 'settings', 'hours'))
+    .then((snap) => { if (snap.exists()) window.applyHours(snap.data()); })
+    .catch((err) => console.warn('Could not load store hours; showing defaults.', err));
 
   try {
     const snap = await getDocs(collection(db, 'services'));
