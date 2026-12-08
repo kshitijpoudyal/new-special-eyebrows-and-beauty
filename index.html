@@ -53,7 +53,7 @@ tailwind.config = {
     font-family:'Manrope',sans-serif; font-size:1rem; color:#1b1c1b;
     transition:border-color 0.3s;
   }
-  .e-input:focus { border-bottom:2px solid #775a19; }
+  .e-input:focus { border-bottom:2px solid #775a19; box-shadow:none; }
   .e-input::placeholder { color:rgba(87,65,69,0.45); }
   .e-group:focus-within .e-label { color:#a82a55; }
   .e-label { font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.12em; color:#574145; transition:color 0.3s; }
@@ -111,6 +111,56 @@ tailwind.config = {
   @supports (padding-bottom:env(safe-area-inset-bottom)) {
     #bot-nav { padding-bottom:calc(0.5rem + env(safe-area-inset-bottom)); }
   }
+
+  /* Keyboard focus: visible for keyboard users only */
+  :focus { outline:none; }
+  :focus-visible { outline:2px solid #775a19; outline-offset:3px; }
+  .e-input:focus-visible { outline:none; }   /* inputs show their gold underline instead */
+  [role="button"] { cursor:pointer; }
+
+  /* Selected service chip: gold check badge */
+  .schip { position:relative; text-align:left; width:100%; }
+  .schip .chk { position:absolute; top:.6rem; right:.6rem; width:1.35rem; height:1.35rem; border-radius:9999px;
+    background:#775a19; color:#fff; display:flex; align-items:center; justify-content:center;
+    transform:scale(0); transition:transform .25s cubic-bezier(.34,1.56,.64,1); }
+  .schip.ssel .chk { transform:scale(1); }
+  .schip .dur { font-size:.7rem; color:rgba(87,65,69,.7); font-weight:500; }
+
+  /* Time-slot groups */
+  .tgrp-lbl { width:100%; font-size:.65rem; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:#775a19; margin-top:.35rem; }
+  .tgrp-lbl:first-child { margin-top:0; }
+
+  /* Inline field errors */
+  .e-err { color:#ba1a1a; font-size:.8rem; margin-top:.4rem; display:flex; align-items:center; gap:.3rem; }
+  .e-input[aria-invalid="true"] { border-bottom-color:#ba1a1a; }
+
+  /* Button spinner */
+  .spin { width:1rem; height:1rem; border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:9999px; animation:spin .7s linear infinite; display:inline-block; vertical-align:-3px; margin-right:.5rem; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ---- Booking success ---- */
+  #confetti { position:absolute; inset:0; pointer-events:none; z-index:5; border-radius:inherit; }
+  .ok-badge { width:5.5rem; height:5.5rem; margin:0 auto; position:relative; }
+  .ok-badge::before { content:''; position:absolute; inset:-10px; border-radius:9999px; background:rgba(201,68,109,.15); animation:ok-ring 1.6s ease-out .35s both; }
+  .ok-badge svg { position:relative; width:100%; height:100%; }
+  .ok-badge .c { stroke-dasharray:283; stroke-dashoffset:283; animation:ok-draw .6s ease-out forwards; }
+  .ok-badge .k { stroke-dasharray:60; stroke-dashoffset:60; animation:ok-draw .35s .5s ease-out forwards; }
+  .ok-badge .f { transform-origin:50% 50%; transform:scale(0); animation:ok-pop .45s .35s cubic-bezier(.34,1.56,.64,1) forwards; }
+  @keyframes ok-draw { to { stroke-dashoffset:0; } }
+  @keyframes ok-pop { to { transform:scale(1); } }
+  @keyframes ok-ring { 0% { transform:scale(.6); opacity:1; } 100% { transform:scale(1.5); opacity:0; } }
+  .rise { opacity:0; transform:translateY(12px); animation:rise .5s ease-out forwards; }
+  @keyframes rise { to { opacity:1; transform:none; } }
+  .ticket { position:relative; background:#f6f3f1; border-radius:1.5rem; }
+  .ticket::before, .ticket::after { content:''; position:absolute; top:calc(50% - .75rem); width:1.5rem; height:1.5rem; border-radius:9999px; background:#fff; }
+  .ticket::before { left:-.75rem; } .ticket::after { right:-.75rem; }
+  .next-step { display:flex; gap:.85rem; align-items:flex-start; text-align:left; }
+  .next-step .dot { width:1.75rem; height:1.75rem; border-radius:9999px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:.75rem; font-weight:700; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+    .tcard:hover { transform:none; }
+  }
 </style>
 </head>
 <body class="bg-surface selection:bg-primary-fixed selection:text-on-primary-fixed-variant">
@@ -122,13 +172,13 @@ tailwind.config = {
       New Special<br class="sm:hidden"/> Eyebrows &amp; Beauty
     </a>
     <div class="hidden md:flex items-center space-x-10">
-      <a href="#services" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Services</a>
-      <a href="#about"    class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">About</a>
-      <a href="#contact"  class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Contact</a>
+      <a href="#services" data-nav="services" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Services</a>
+      <a href="#about" data-nav="about" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">About</a>
+      <a href="#contact" data-nav="contact" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Contact</a>
     </div>
     <div class="flex items-center gap-3">
       <button onclick="openModal()" class="gradient-btn text-white px-5 md:px-8 py-2.5 md:py-3 rounded-full font-bold text-sm tracking-wide uppercase transition-transform hover:scale-105 active:scale-95">Book Now</button>
-      <button onclick="toggleMenu()" class="md:hidden w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors" aria-label="Menu">
+      <button id="menu-btn" onclick="toggleMenu()" class="md:hidden w-11 h-11 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
         <span class="material-symbols-outlined text-tertiary">menu</span>
       </button>
     </div>
@@ -136,7 +186,7 @@ tailwind.config = {
 </nav>
 
 <!-- Mobile Menu -->
-<div id="mob-menu" class="fixed inset-0 z-[60] translate-x-full md:hidden" aria-hidden="true">
+<div id="mob-menu" class="fixed inset-0 z-[60] translate-x-full md:hidden invisible" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Menu">
   <div class="absolute inset-0 bg-on-background/25 backdrop-blur-sm" onclick="toggleMenu()"></div>
   <div class="absolute right-0 top-0 bottom-0 w-72 bg-surface-container-lowest shadow-2xl flex flex-col" style="max-width:85vw">
     <div class="flex items-center justify-between px-6 pt-6 pb-4">
@@ -159,7 +209,7 @@ tailwind.config = {
 <main class="pb-24 md:pb-0">
 
 <!-- ===== HERO ===== -->
-<section class="relative min-h-screen flex items-center pt-20 md:pt-24 overflow-hidden">
+<section id="top" class="relative min-h-screen flex items-center pt-20 md:pt-24 overflow-hidden">
   <div class="absolute inset-0 z-0">
     <img class="w-full h-full object-cover object-top" alt="Beautiful model with perfectly threaded eyebrows and radiant skin in a soft, sun-drenched minimalist beauty studio"
       src="https://lh3.googleusercontent.com/aida-public/AB6AXuCFHa2aiJNvRLjmZCPe1YJS6z_WN8E7wlb3Pgx9lvxQQlJLR94K5PE5IHloLI8tCZI1x5D4iuhh-_hK8XB-7J2S0NnXwKbDRXKrGWtCkeQg2f-kdCBXof-F9hlAzmVqYv_hTapdQ2Ok7_zMlpBMJkX3pPEvdTYqc8VAAcyUq4HDwWIeDmwQBK-MUfW2Dg0BXwHsXPW9N_Nbeud_5EkZeUiV6PEbSlXTKF9A_peNQMEnAofJKvb6xZ8PMmAknnUX4mmG78tKRy-5IXU"/>
@@ -221,21 +271,21 @@ tailwind.config = {
 
       <!-- Right column -->
       <div class="md:col-span-4 flex flex-col gap-6">
-        <div id="card-luxe-facial" class="bg-tertiary text-on-tertiary rounded-[2rem] p-8 md:p-10 relative overflow-hidden cursor-pointer group" onclick="openModal('luxe-facial')">
+        <div id="card-luxe-facial" role="button" tabindex="0" aria-label="Book a Luxe Facial" class="bg-tertiary text-on-tertiary rounded-[2rem] p-8 md:p-10 relative overflow-hidden cursor-pointer group" onclick="openModal('luxe-facial')">
           <div class="relative z-10">
             <h3 class="font-serif text-2xl md:text-3xl mb-3">Luxe Facial</h3>
             <p class="text-on-tertiary/70 mb-5 font-light text-sm">60 min complete facial scrub and rejuvenation.</p>
             <div id="price-luxe-facial" class="text-3xl md:text-4xl font-serif font-bold text-secondary-fixed mb-5">$60</div>
-            <button class="bg-surface/20 hover:bg-surface/30 text-white px-6 py-2.5 rounded-full text-sm font-semibold tracking-wide uppercase transition-colors">Book Now</button>
+            <span class="inline-block bg-surface/20 group-hover:bg-surface/30 text-white px-6 py-2.5 rounded-full text-sm font-semibold tracking-wide uppercase transition-colors" aria-hidden="true">Book Now</span>
           </div>
           <span class="material-symbols-outlined absolute -right-4 -bottom-4 text-surface/10 text-9xl rotate-12" style="font-variation-settings:'FILL' 1">spa</span>
         </div>
         <div class="grid grid-cols-2 gap-4 md:gap-6">
-          <div id="card-brow-tint" class="bg-secondary-container rounded-[2rem] p-6 md:p-8 flex flex-col justify-between cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform" onclick="openModal('brow-tint')">
+          <div id="card-brow-tint" role="button" tabindex="0" aria-label="Book a Brow Tint" class="bg-secondary-container rounded-[2rem] p-6 md:p-8 flex flex-col justify-between cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform" onclick="openModal('brow-tint')">
             <h4 class="font-serif text-lg md:text-xl">Tinting</h4>
             <div class="mt-4"><span class="block text-xs opacity-70">Brows</span><span id="price-brow-tint" class="text-xl md:text-2xl font-bold font-serif">$20</span></div>
           </div>
-          <div id="card-basic-henna" class="bg-surface-container-high rounded-[2rem] p-6 md:p-8 flex flex-col justify-between cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform" onclick="openModal('basic-henna')">
+          <div id="card-basic-henna" role="button" tabindex="0" aria-label="Book Basic Henna" class="bg-surface-container-high rounded-[2rem] p-6 md:p-8 flex flex-col justify-between cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform" onclick="openModal('basic-henna')">
             <h4 class="font-serif text-lg md:text-xl">Henna</h4>
             <div class="mt-4"><span class="block text-xs opacity-70">Basic</span><span id="price-basic-henna" class="text-xl md:text-2xl font-bold font-serif text-primary">$10</span></div>
           </div>
@@ -395,58 +445,59 @@ tailwind.config = {
       <p class="text-tertiary font-light text-sm leading-relaxed max-w-xs">Crafting perfection since 2012. Our mission is to enhance your natural beauty through precision and care.</p>
     </div>
     <div class="flex flex-col space-y-3">
-      <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-3">Connect</h4>
-      <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#">Instagram</a>
-      <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#">Facebook</a>
-      <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#">Twitter</a>
+      <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-3">Explore</h4>
+      <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#services">Services &amp; Prices</a>
+      <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#about">About</a>
+      <button type="button" onclick="openModal()" class="text-left text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit">Book Online</button>
     </div>
     <div class="flex flex-col space-y-3">
-      <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-3">Information</h4>
-      <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#">Sustainability</a>
-      <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#">Privacy Policy</a>
-      <p class="text-tertiary/50 text-xs mt-6">© 2025 New Special Eyebrows &amp; Beauty.</p>
-      <a href="admin.html" class="text-tertiary/40 text-xs mt-2 hover:text-secondary transition-colors duration-300 w-fit">Staff Login</a>
-      <p class="text-tertiary/40 text-xs mt-2">Powered by <a href="https://www.kshitijstudio.com" target="_blank" rel="noopener" class="hover:text-secondary transition-colors duration-300">KshitijStudio</a></p>
+      <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-3">Visit</h4>
+      <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit" href="tel:8048822942">804-882-2942</a>
+      <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit leading-relaxed" href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener">1420 N Parham Rd, Regency Shopping Mall<br/>Richmond, VA 23229</a>
+      <p class="text-tertiary/60 text-xs mt-6">© <span id="yr">2026</span> New Special Eyebrows &amp; Beauty.</p>
+      <a href="admin.html" class="text-tertiary/60 text-xs mt-2 hover:text-secondary transition-colors duration-300 w-fit">Staff Login</a>
+      <p class="text-tertiary/60 text-xs mt-2">Powered by <a href="https://www.kshitijstudio.com" target="_blank" rel="noopener" class="hover:text-secondary transition-colors duration-300">KshitijStudio</a></p>
     </div>
   </div>
 </footer>
 
 <!-- ===== MOBILE BOTTOM NAV ===== -->
-<nav id="bot-nav" class="md:hidden fixed bottom-0 left-0 right-0 bg-surface/92 backdrop-blur-xl z-50 px-2 pt-2 pb-3 flex justify-around items-center rounded-t-3xl shadow-[0_-6px_30px_rgba(0,0,0,0.06)]" style="-webkit-backdrop-filter:blur(20px)">
-  <a href="#" class="flex flex-col items-center gap-1 min-w-[52px] py-1 text-primary">
-    <span class="material-symbols-outlined" style="font-size:22px;font-variation-settings:'FILL' 1">home</span>
-    <span class="text-[9px] font-bold uppercase tracking-widest">Home</span>
+<nav id="bot-nav" aria-label="Quick links" class="md:hidden fixed bottom-0 left-0 right-0 bg-surface/92 backdrop-blur-xl z-50 px-2 pt-2 pb-3 flex justify-around items-center rounded-t-3xl shadow-[0_-6px_30px_rgba(0,0,0,0.06)]" style="-webkit-backdrop-filter:blur(20px)">
+  <a href="#" data-nav="top" class="bn flex flex-col items-center gap-1 min-w-[56px] min-h-[44px] py-1 text-tertiary/70">
+    <span class="material-symbols-outlined" style="font-size:22px">home</span>
+    <span class="text-[10px] font-bold uppercase tracking-wider">Home</span>
   </a>
-  <a href="#services" class="flex flex-col items-center gap-1 min-w-[52px] py-1 text-tertiary/60">
+  <a href="#services" data-nav="services" class="bn flex flex-col items-center gap-1 min-w-[56px] min-h-[44px] py-1 text-tertiary/70">
     <span class="material-symbols-outlined" style="font-size:22px">content_cut</span>
-    <span class="text-[9px] font-bold uppercase tracking-widest">Services</span>
+    <span class="text-[10px] font-bold uppercase tracking-wider">Services</span>
   </a>
-  <button onclick="openModal()" class="flex flex-col items-center gap-0.5 -mt-5">
+  <button type="button" onclick="openModal()" class="flex flex-col items-center gap-0.5 -mt-5" aria-label="Book an appointment">
     <div class="gradient-btn w-14 h-14 rounded-full flex items-center justify-center shadow-lg shadow-primary/30">
       <span class="material-symbols-outlined text-white" style="font-size:26px">calendar_month</span>
     </div>
-    <span class="text-[9px] font-bold uppercase tracking-widest text-primary mt-1">Book</span>
+    <span class="text-[10px] font-bold uppercase tracking-wider text-primary mt-1" aria-hidden="true">Book</span>
   </button>
-  <a href="#about" class="flex flex-col items-center gap-1 min-w-[52px] py-1 text-tertiary/60">
+  <a href="#about" data-nav="about" class="bn flex flex-col items-center gap-1 min-w-[56px] min-h-[44px] py-1 text-tertiary/70">
     <span class="material-symbols-outlined" style="font-size:22px">info</span>
-    <span class="text-[9px] font-bold uppercase tracking-widest">About</span>
+    <span class="text-[10px] font-bold uppercase tracking-wider">About</span>
   </a>
-  <a href="#contact" class="flex flex-col items-center gap-1 min-w-[52px] py-1 text-tertiary/60">
+  <a href="#contact" data-nav="contact" class="bn flex flex-col items-center gap-1 min-w-[56px] min-h-[44px] py-1 text-tertiary/70">
     <span class="material-symbols-outlined" style="font-size:22px">near_me</span>
-    <span class="text-[9px] font-bold uppercase tracking-widest">Find Us</span>
+    <span class="text-[10px] font-bold uppercase tracking-wider">Find Us</span>
   </a>
 </nav>
 
 <!-- ===== BOOKING MODAL ===== -->
 <div id="bk-modal" class="fixed inset-0 z-[100] items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="bk-title">
   <div class="absolute inset-0 bg-on-background/30" style="backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)" onclick="requestClose()"></div>
-  <div id="bk-panel" class="relative w-full sm:max-w-2xl sm:mx-4 bg-surface-container-lowest rounded-t-[2rem] sm:rounded-[2rem] flex flex-col ambient-bloom" style="max-height:92vh">
+  <div id="bk-panel" tabindex="-1" class="relative w-full sm:max-w-2xl sm:mx-4 bg-surface-container-lowest rounded-t-[2rem] sm:rounded-[2rem] flex flex-col ambient-bloom" style="max-height:92vh">
 
+    <canvas id="confetti" aria-hidden="true"></canvas>
     <!-- Header -->
     <div class="flex items-center justify-between px-6 md:px-8 pt-6 pb-4 shrink-0">
       <div>
-        <p id="step-lbl" class="text-secondary font-bold tracking-[0.2em] uppercase text-xs mb-0.5">Step 1 of 4</p>
-        <h2 id="bk-title" class="font-serif text-xl md:text-2xl text-on-background">Choose Your Services</h2>
+        <p id="step-lbl" class="text-secondary font-bold tracking-[0.2em] uppercase text-xs mb-0.5" aria-live="polite">Step 1 of 4</p>
+        <h2 id="bk-title" tabindex="-1" class="font-serif text-xl md:text-2xl text-on-background">Choose Your Services</h2>
       </div>
       <button onclick="requestClose()" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors shrink-0" aria-label="Close booking">
         <span class="material-symbols-outlined text-tertiary">close</span>
@@ -455,7 +506,7 @@ tailwind.config = {
 
     <!-- Progress bar -->
     <div class="px-6 md:px-8 pb-4 shrink-0">
-      <div class="h-1 bg-surface-container rounded-full overflow-hidden">
+      <div class="h-1 bg-surface-container rounded-full overflow-hidden" role="progressbar" aria-label="Booking progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1" id="prog">
         <div id="prog-bar" class="h-full gradient-btn rounded-full" style="width:25%"></div>
       </div>
     </div>
@@ -495,18 +546,18 @@ tailwind.config = {
             <h3 class="font-serif text-base md:text-lg text-on-background mb-1">Select a Time</h3>
             <p id="time-lbl" class="text-tertiary text-sm mb-4 italic">Choose a date first</p>
             <p id="slot-msg" class="hidden text-sm mb-4 bg-error-container text-on-error-container rounded-xl px-4 py-3">That time was just booked by someone else — please pick another.</p>
-            <div id="time-grid" class="flex flex-wrap gap-2 max-h-56 overflow-y-auto pr-1"></div>
+            <div id="time-grid" class="flex flex-wrap gap-2 max-h-64 overflow-y-auto pr-1"></div>
           </div>
         </div>
       </div>
 
       <!-- Step 3 -->
       <div id="s3" class="hidden">
-        <p class="text-tertiary text-sm mb-7">We'll use this to confirm your appointment.</p>
+        <p class="text-tertiary text-sm mb-7">We'll use this to confirm your appointment. We never share your details.</p>
         <div class="space-y-7">
-          <div class="e-group"><label class="e-label block mb-2" for="inp-name">Full Name</label><input class="e-input" id="inp-name" type="text" placeholder="Your full name" autocomplete="name"/></div>
-          <div class="e-group"><label class="e-label block mb-2" for="inp-phone">Phone Number</label><input class="e-input" id="inp-phone" type="tel" placeholder="(xxx) xxx-xxxx" autocomplete="tel"/></div>
-          <div class="e-group"><label class="e-label block mb-2" for="inp-email">Email Address <span style="opacity:.5;font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label><input class="e-input" id="inp-email" type="email" placeholder="your@email.com" autocomplete="email"/></div>
+          <div class="e-group"><label class="e-label block mb-2" for="inp-name">Full Name</label><input class="e-input" id="inp-name" type="text" placeholder="Your full name" autocomplete="name" required aria-describedby="err-name"/><p id="err-name" class="e-err" hidden></p></div>
+          <div class="e-group"><label class="e-label block mb-2" for="inp-phone">Phone Number</label><input class="e-input" id="inp-phone" type="tel" inputmode="tel" placeholder="(804) 555-0123" autocomplete="tel" required aria-describedby="err-phone"/><p id="err-phone" class="e-err" hidden></p></div>
+          <div class="e-group"><label class="e-label block mb-2" for="inp-email">Email Address <span style="opacity:.6;font-weight:400;text-transform:none;letter-spacing:0">(optional, for your confirmation)</span></label><input class="e-input" id="inp-email" type="email" inputmode="email" placeholder="your@email.com" autocomplete="email" aria-describedby="err-email"/><p id="err-email" class="e-err" hidden></p></div>
           <div class="e-group"><label class="e-label block mb-2" for="inp-notes">Special Requests <span style="opacity:.5;font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label><textarea class="e-input resize-none" id="inp-notes" rows="3" placeholder="Any notes for your artist..."></textarea></div>
         </div>
       </div>
@@ -522,7 +573,7 @@ tailwind.config = {
           <span class="text-tertiary text-xs uppercase tracking-widest font-bold">Estimated Total</span>
           <span id="rv-total" class="font-serif text-3xl text-primary font-bold"></span>
         </div>
-        <p class="text-tertiary/50 text-xs px-1">Final price may vary. Payment collected at the studio.</p>
+        <p class="text-tertiary/70 text-xs px-1">Final price may vary. Payment collected at the studio.</p>
         <!-- Error message -->
         <div id="submit-error" class="hidden mt-4 flex items-center gap-3 bg-error-container text-on-error-container rounded-xl px-4 py-3 text-sm">
           <span class="material-symbols-outlined shrink-0" style="font-size:1.1rem">error</span>
@@ -531,22 +582,56 @@ tailwind.config = {
       </div>
 
       <!-- Step 5: Success -->
-      <div id="s5" class="hidden text-center py-8">
-        <div class="w-20 h-20 gradient-btn rounded-full flex items-center justify-center mx-auto mb-7">
-          <span class="material-symbols-outlined text-white" style="font-size:2.5rem;font-variation-settings:'FILL' 1">check_circle</span>
+      <div id="s5" class="hidden text-center pt-1 pb-6" aria-live="polite">
+        <div class="ok-badge mb-6" aria-hidden="true">
+          <svg viewBox="0 0 100 100">
+            <defs><linearGradient id="okg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a82a55"/><stop offset="1" stop-color="#c9446d"/></linearGradient></defs>
+            <circle class="f" cx="50" cy="50" r="45" fill="url(#okg)"/>
+            <circle class="c" cx="50" cy="50" r="45" fill="none" stroke="#e9c176" stroke-width="3"/>
+            <path class="k" d="M30 52 l13 13 l27 -29" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
         </div>
-        <h2 class="font-serif text-3xl md:text-4xl text-on-background mb-3">Request Received!</h2>
-        <p class="text-tertiary text-lg mb-1">We'll confirm your appointment shortly.</p>
-        <p id="success-line" class="text-secondary font-semibold text-base mb-8"></p>
-        <p class="text-tertiary/70 text-sm mb-8 max-w-xs mx-auto">Questions? Call us at <a href="tel:8048822942" class="text-primary font-semibold">804-882-2942</a>.</p>
-        <button onclick="closeModal()" class="gradient-btn text-white px-10 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform">Done</button>
+        <h2 id="ok-title" class="rise font-serif text-3xl md:text-4xl text-on-background mb-2" style="animation-delay:.55s">You're all set!</h2>
+        <p id="ok-sub" class="rise text-tertiary text-base md:text-lg mb-7 max-w-sm mx-auto" style="animation-delay:.65s">Your request is in. We'll confirm your appointment shortly.</p>
+
+        <div class="rise ticket text-left p-5 md:p-6 mb-6" style="animation-delay:.75s">
+          <div class="flex items-start justify-between gap-4 pb-4" style="border-bottom:1.5px dashed rgba(119,90,25,.25)">
+            <div>
+              <p class="text-secondary font-bold text-[10px] uppercase tracking-[0.2em] mb-1">Date &amp; time</p>
+              <p id="ok-date" class="font-serif text-xl md:text-2xl text-on-background leading-tight"></p>
+              <p id="ok-time" class="text-primary font-semibold text-sm mt-1"></p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-secondary font-bold text-[10px] uppercase tracking-[0.2em] mb-1">Ref</p>
+              <p id="ok-ref" class="font-mono text-sm font-bold text-on-background tracking-wider"></p>
+            </div>
+          </div>
+          <div class="pt-4 flex items-end justify-between gap-4">
+            <p id="ok-svcs" class="text-tertiary text-sm leading-relaxed"></p>
+            <p id="ok-total" class="font-serif text-2xl text-primary font-bold shrink-0"></p>
+          </div>
+        </div>
+
+        <div class="rise space-y-4 mb-7 px-1" style="animation-delay:.85s">
+          <div class="next-step"><span class="dot bg-primary text-white"><span class="material-symbols-outlined" style="font-size:16px">check</span></span><div><p class="font-semibold text-on-background text-sm">Request received</p><p class="text-tertiary text-xs">Your time is held for you while we review it.</p></div></div>
+          <div class="next-step"><span class="dot bg-secondary-fixed text-on-secondary-fixed">2</span><div><p class="font-semibold text-on-background text-sm">We confirm</p><p id="ok-confirm-how" class="text-tertiary text-xs">We'll call or text you to confirm.</p></div></div>
+          <div class="next-step"><span class="dot bg-surface-container-high text-tertiary">3</span><div><p class="font-semibold text-on-background text-sm">Relax &amp; enjoy</p><p class="text-tertiary text-xs">Arrive 5 minutes early. Payment is taken at the studio.</p></div></div>
+        </div>
+
+        <div class="rise grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" style="animation-delay:.95s">
+          <a id="ok-gcal" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container-lowest text-secondary font-bold text-xs uppercase tracking-wider hover:bg-secondary/5 transition-colors" style="border:1px solid rgba(119,90,25,.3)"><span class="material-symbols-outlined" style="font-size:18px">event</span>Google Calendar</a>
+          <button type="button" id="ok-ics" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container-lowest text-secondary font-bold text-xs uppercase tracking-wider hover:bg-secondary/5 transition-colors" style="border:1px solid rgba(119,90,25,.3)"><span class="material-symbols-outlined" style="font-size:18px">calendar_add_on</span>Apple / Outlook</button>
+          <a href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">directions</span>Directions</a>
+          <a href="tel:8048822942" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">call</span>804-882-2942</a>
+        </div>
+        <button type="button" onclick="closeModal()" class="rise gradient-btn text-white px-12 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform" style="animation-delay:1.05s">Done</button>
       </div>
     </div>
 
     <!-- Footer -->
     <div id="bk-footer" class="flex items-center justify-between px-6 md:px-8 py-4 shrink-0" style="border-top:1px solid rgba(221,191,196,0.12)">
       <div class="text-sm min-w-0 mr-3 truncate">
-        <span id="ft-msg" class="text-tertiary/60 italic text-xs">Select at least one service</span>
+        <span id="ft-msg" class="text-tertiary/70 italic text-xs">Pick a service to start</span>
         <span id="ft-sum" class="text-xs text-tertiary hidden">
           <span id="ft-cnt" class="font-bold text-on-background"></span> · <span id="ft-tot" class="text-primary font-bold font-serif"></span>
         </span>
@@ -626,14 +711,18 @@ function openModal(pre){
   step=1; sel=[]; date=null; time=null; dayOcc=[];
   document.getElementById('slot-msg').classList.add('hidden');
   const now=new Date(); calY=now.getFullYear(); calM=now.getMonth();
-  renderChips(); renderCal(); renderSlots();
+  renderChips(); renderCal(); syncMoBtns(); renderSlots();
+  document.getElementById('time-lbl').textContent='Choose a date first';
+  ['inp-name','inp-phone','inp-email'].forEach(id=>showErr(id,''));
   const m=document.getElementById('bk-modal');
+  lastFocus=document.activeElement;
   m.style.display='flex';
-  requestAnimationFrame(()=>m.classList.add('bk-open'));
+  requestAnimationFrame(()=>{ m.classList.add('bk-open'); document.getElementById('bk-title').focus({preventScroll:true}); });
   document.body.style.overflow='hidden';
   if(pre&&SVCS.some(s=>s.id===pre)) setTimeout(()=>toggleSvc(pre),60);
   sync();
 }
+let lastFocus=null;
 // Closing mid-way (X, backdrop, Escape) asks before throwing away the customer's choices.
 async function requestClose(){
   const m=document.getElementById('bk-modal');
@@ -650,13 +739,38 @@ function closeModal(){
   if(!m.classList.contains('bk-open')) return;
   track('bk_close',{s:step});
   m.classList.remove('bk-open');
+  stopConfetti();
   setTimeout(()=>{ m.style.display='none'; },280);
   document.body.style.overflow='';
+  if(lastFocus&&lastFocus.focus) lastFocus.focus({preventScroll:true});
 }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!document.querySelector('dialog[open]')) requestClose(); });
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')) return;
+  const modalOpen=document.getElementById('bk-modal').classList.contains('bk-open');
+  if(e.key==='Escape'){
+    if(modalOpen) requestClose();
+    else if(!document.getElementById('mob-menu').classList.contains('translate-x-full')) toggleMenu();
+    return;
+  }
+  // Keep Tab focus inside the booking modal while it's open.
+  if(e.key==='Tab'&&modalOpen){
+    const f=[...document.getElementById('bk-panel').querySelectorAll('button,a[href],input,textarea,select,[tabindex="0"]')]
+      .filter(el=>!el.disabled&&el.offsetParent!==null);
+    if(!f.length) return;
+    const first=f[0], last=f[f.length-1];
+    if(e.shiftKey&&(document.activeElement===first||document.activeElement===document.getElementById('bk-title'))){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
+  }
+});
+// Cards with role="button" (featured services) work with Enter / Space like real buttons.
+document.addEventListener('keydown',e=>{
+  const el=e.target;
+  if(el.getAttribute&&el.getAttribute('role')==='button'&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); el.click(); }
+});
 
 // ---- Steps ----
 function nextStep(){
+  if(step===3&&!validateDetails(true)){ track('bk_blocked',window.bookingBlockReason()); return; }
   if(!canGo()) return;
   if(step===4){ sendBooking(); return; }
   step++;
@@ -671,32 +785,62 @@ window.bookingBlockReason=function(){
   if(step===1) r.why='No service chosen';
   else if(step===2) r.why=!date?'No date picked':(!time?'No time picked':'');
   else if(step===3){
-    const miss=[]; if(!document.getElementById('inp-name').value.trim()) miss.push('name'); if(!document.getElementById('inp-phone').value.trim()) miss.push('phone');
-    r.why='Missing '+miss.join(' & ');
+    const miss=Object.keys(detailErrors());
+    r.why=miss.length?'Check '+miss.join(' & '):'';
   }
   return r;
 };
 function canGo(){
   if(step===1) return sel.length>0;
   if(step===2) return date&&time;
-  if(step===3){
-    const n=document.getElementById('inp-name').value.trim();
-    const p=document.getElementById('inp-phone').value.trim();
-    return n.length>0&&p.length>0;
-  }
-  return true;
+  return true;   // step 3 is checked on click, with a message next to each field
 }
+// ---- Details validation ----
+const phoneDigits=v=>{ let d=String(v||'').replace(/\D/g,''); if(d.length===11&&d[0]==='1') d=d.slice(1); return d; };
+function detailErrors(){
+  const e={}, val=id=>document.getElementById(id).value.trim();
+  if(!val('inp-name')) e.name='Please enter your name.';
+  const pd=phoneDigits(val('inp-phone'));
+  if(!pd) e.phone='Please enter your phone number.';
+  else if(pd.length!==10) e.phone='Please enter a 10-digit phone number.';
+  const em=val('inp-email');
+  if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) e.email='That email doesn’t look quite right.';
+  return e;
+}
+function showErr(id,msg){
+  const inp=document.getElementById(id), box=document.getElementById('err-'+id.replace('inp-',''));
+  inp.setAttribute('aria-invalid',msg?'true':'false');
+  box.hidden=!msg;
+  box.innerHTML=msg?'<span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">error</span>'+esc(msg):'';
+}
+/** Shows errors (every field if `all`, otherwise only fields already flagged) and returns true when valid. */
+function validateDetails(all){
+  const e=detailErrors();
+  [['inp-name','name'],['inp-phone','phone'],['inp-email','email']].forEach(([id,k])=>{
+    if(all||document.getElementById(id).getAttribute('aria-invalid')==='true') showErr(id,e[k]||'');
+  });
+  if(all){ const first=['name','phone','email'].find(k=>e[k]); if(first) document.getElementById('inp-'+first).focus(); }
+  return !Object.keys(e).length;
+}
+let shownStep=1;
 function sync(){
   [1,2,3,4,5].forEach(i=>document.getElementById('s'+i).classList.toggle('hidden',i!==step));
-  const titles=['Choose Your Services','Pick a Date & Time','Your Details','Review & Confirm','Request Sent!'];
-  document.getElementById('bk-title').textContent=titles[step-1];
-  document.getElementById('step-lbl').textContent=step<=4?'Step '+step+' of 4':'';
+  const titles=['Choose Your Services','Pick a Date & Time','Your Details','Review & Confirm','Booking Requested'];
+  const t=document.getElementById('bk-title');
+  t.textContent=titles[step-1];
+  document.getElementById('step-lbl').textContent=step<=4?'Step '+step+' of 4':'Thank you';
   const pcts=[25,50,75,100,100];
   document.getElementById('prog-bar').style.width=pcts[step-1]+'%';
+  document.getElementById('prog').setAttribute('aria-valuenow',Math.min(step,4));
+  if(step!==shownStep){
+    shownStep=step;
+    document.querySelector('#bk-panel .modal-scroll').scrollTop=0;
+    if(step===3) setTimeout(()=>document.getElementById('inp-name').focus(),50); else t.focus({preventScroll:true});
+  }
   document.getElementById('bk-footer').classList.toggle('hidden',step===5);
   const bb=document.getElementById('btn-back'), bn=document.getElementById('btn-next');
   bb.classList.toggle('hidden',step===1);
-  bn.textContent=step===4?'Request Booking':'Continue';
+  if(!bn.dataset.busy) bn.textContent=step===4?'Request Booking':'Continue';
   bn.disabled=!canGo();
   const msg=document.getElementById('ft-msg'), sum=document.getElementById('ft-sum');
   if(step===1){
@@ -715,11 +859,13 @@ function renderChips(){
     const list=SVCS.filter(s=>s.cat===cat);
     const el=document.getElementById(id);
     el.parentElement.classList.toggle('hidden',!list.length);
-    el.innerHTML=list.map(s=>
-      '<div class="schip'+(sel.includes(s.id)?' ssel':'')+'" id="chip-'+esc(s.id)+'" onclick="toggleSvc(\''+esc(s.id)+'\')">'+
-      '<p class="font-semibold text-on-background text-sm leading-tight">'+esc(s.name)+'</p>'+
-      '<p class="text-primary font-bold font-serif text-xl mt-1">'+money(s.price)+'</p></div>'
-    ).join('');
+    el.innerHTML=list.map(s=>{
+      const on=sel.includes(s.id);
+      return '<button type="button" class="schip'+(on?' ssel':'')+'" id="chip-'+esc(s.id)+'" aria-pressed="'+on+'" onclick="toggleSvc(\''+esc(s.id)+'\')">'+
+      '<span class="chk" aria-hidden="true"><span class="material-symbols-outlined" style="font-size:15px">check</span></span>'+
+      '<span class="block font-semibold text-on-background text-sm leading-tight pr-6">'+esc(s.name)+'</span>'+
+      '<span class="flex items-baseline justify-between gap-2 mt-1"><span class="text-primary font-bold font-serif text-xl">'+money(s.price)+'</span><span class="dur">'+svcDur(s)+' min</span></span></button>';
+    }).join('');
   });
 }
 function toggleSvc(id){
@@ -727,7 +873,7 @@ function toggleSvc(id){
   i>-1?sel.splice(i,1):sel.push(id);
   track('bk_svc',{id,on:i>-1?0:1});
   const chip=document.getElementById('chip-'+id);
-  if(chip) chip.classList.toggle('ssel',sel.includes(id));
+  if(chip){ chip.classList.toggle('ssel',sel.includes(id)); chip.setAttribute('aria-pressed',String(sel.includes(id))); }
   if(time&&!slotAvail(SLOTS.indexOf(time))) time=null;
   renderSlots();
   sync();
@@ -748,8 +894,10 @@ function renderCal(){
     const dis=dt<today||dt>maxD||dt.getDay()===0;
     const tod=dt.getTime()===today.getTime();
     const isel=date&&dt.toDateString()===date.toDateString();
-    const cls='cday'+(dis?' cdis':'')+(tod&&!isel?' ctod':'')+(isel?' csel':'');
-    html+='<div class="'+cls+'"'+(dis?'':' onclick="pickDate('+calY+','+calM+','+d+')"')+'>'+d+'</div>';
+    const cls='cday mx-auto'+(dis?' cdis':'')+(tod&&!isel?' ctod':'')+(isel?' csel':'');
+    const lbl=WDAYS[dt.getDay()]+', '+MONTHS[calM]+' '+d;
+    html+=dis?'<span class="'+cls+'" aria-hidden="true">'+d+'</span>'
+      :'<button type="button" class="'+cls+'" aria-label="'+lbl+'"'+(isel?' aria-pressed="true"':'')+(tod?' aria-current="date"':'')+' onclick="pickDate('+calY+','+calM+','+d+')">'+d+'</button>';
   }
   document.getElementById('cal-grid').innerHTML=html;
 }
@@ -763,25 +911,35 @@ function pickDate(y,m,d){
 function prevMo(){
   const now=new Date();
   if(calY===now.getFullYear()&&calM===now.getMonth()) return;
-  calM--; if(calM<0){calM=11;calY--;} renderCal();
+  calM--; if(calM<0){calM=11;calY--;} renderCal(); syncMoBtns();
 }
 function nextMo(){
   const mx=new Date(); mx.setMonth(mx.getMonth()+3);
   if(calY===mx.getFullYear()&&calM>=mx.getMonth()) return;
-  calM++; if(calM>11){calM=0;calY++;} renderCal();
+  calM++; if(calM>11){calM=0;calY++;} renderCal(); syncMoBtns();
+}
+function syncMoBtns(){
+  const now=new Date(), mx=new Date(); mx.setMonth(mx.getMonth()+3);
+  const p=document.querySelector('[aria-label="Previous month"]'), n=document.querySelector('[aria-label="Next month"]');
+  p.disabled=calY===now.getFullYear()&&calM===now.getMonth();
+  n.disabled=calY===mx.getFullYear()&&calM>=mx.getMonth();
+  [p,n].forEach(b=>b.classList.toggle('opacity-30',b.disabled));
 }
 
 // ---- Time slots ----
 function renderSlots(){
   const g=document.getElementById('time-grid');
-  if(!date){ g.innerHTML='<p class="text-tertiary/60 text-sm italic">Select a date to see available times.</p>'; return; }
-  if(dayLoading){ g.innerHTML='<p class="text-tertiary/60 text-sm italic">Checking availability…</p>'; return; }
+  if(!date){ g.innerHTML='<p class="text-tertiary/70 text-sm italic">Select a date to see available times.</p>'; return; }
+  if(dayLoading){ g.innerHTML='<p class="text-tertiary/70 text-sm italic flex items-center gap-2"><span class="spin" style="border-color:rgba(168,42,85,.25);border-top-color:#a82a55;margin:0"></span>Checking availability…</p>'; return; }
   const open=SLOTS.filter((t,i)=>slotAvail(i)).length;
   if(!open&&g.dataset.full!==dateKey(date)){ g.dataset.full=dateKey(date); track('bk_full',{d:dateKey(date)}); }
+  // Grouped into Morning / Afternoon / Evening so the list is quicker to scan.
+  const grp=i=>{ const h=9+Math.floor(i/2); return h<12?'Morning':h<17?'Afternoon':'Evening'; };
+  let last='';
   g.innerHTML=open?SLOTS.map((t,i)=>{
-    const ok=slotAvail(i);
-    return '<button class="tslot'+(time===t?' tsel':'')+(ok?'':' tdis')+'"'+(ok?' onclick="pickTime(\''+t+'\')"':' disabled aria-disabled="true" title="Unavailable"')+'>'+t+'</button>';
-  }).join(''):'<p class="text-tertiary/60 text-sm italic">No times left on this day — please choose another date.</p>';
+    const ok=slotAvail(i), head=grp(i)!==last?'<p class="tgrp-lbl">'+(last=grp(i))+'</p>':'';
+    return head+'<button type="button" class="tslot'+(time===t?' tsel':'')+(ok?'':' tdis')+'"'+(ok?' aria-pressed="'+(time===t)+'" onclick="pickTime(\''+t+'\')"':' disabled aria-label="'+t+' unavailable"')+'>'+t+'</button>';
+  }).join(''):'<p class="text-tertiary/70 text-sm italic">No times left on this day. Please choose another date.</p>';
 }
 function pickTime(t){ time=t; track('bk_time',{tm:t}); renderSlots(); sync(); }
 
@@ -801,12 +959,13 @@ function fillReview(){
 async function sendBooking(){
   const bn = document.getElementById('btn-next');
   const errBox = document.getElementById('submit-error');
-  const fail = ()=>{ bn.disabled=false; bn.textContent='Request Booking'; errBox.classList.remove('hidden'); };
+  const idle = ()=>{ delete bn.dataset.busy; bn.disabled=false; bn.textContent='Request Booking'; };
+  const fail = ()=>{ idle(); errBox.classList.remove('hidden'); };
   bn.disabled = true;
-  bn.textContent = 'Sending…';
+  bn.dataset.busy = '1';
+  bn.innerHTML = '<span class="spin" aria-hidden="true"></span>Sending…';
   errBox.classList.add('hidden');
 
-  const dShort = date.toLocaleDateString('en-US',{month:'long',day:'numeric'});
   const chosen = sel.map(id=>SVCS.find(x=>x.id===id)).filter(Boolean);
   const name   = document.getElementById('inp-name').value.trim();
   const phone  = document.getElementById('inp-phone').value.trim();
@@ -830,7 +989,7 @@ async function sendBooking(){
     track('bk_fail',{r:err.code||'error',m:String(err.message||err).slice(0,200)});
     console.error('Booking error:', err);
     if(err.code==='slot-taken'){
-      bn.textContent='Request Booking';
+      idle();
       time=null; step=2; sync();
       document.getElementById('slot-msg').classList.remove('hidden');
       loadDay();
@@ -844,24 +1003,144 @@ async function sendBooking(){
   track('bk_ok',{id:apptId,total:getTotal()});
   track('bk_email',{r:await window.sendBookingEmail('new', apptId)});
 
-  step = 5;
-  document.getElementById('success-line').textContent = dShort+', '+range;
-  sync();
+  delete bn.dataset.busy;
+  showSuccess({ id: apptId, name, email: clientEmail, chosen, total: getTotal(), date: new Date(date), startIdx: SLOTS.indexOf(time), minutes: needSlots()*30, range });
+}
+
+// ---- Success: the "you did it" moment ----
+let okBooking=null;
+function showSuccess(b){
+  okBooking=b;
+  const first=b.name.split(/\s+/)[0];
+  document.getElementById('ok-title').textContent='You\'re all set, '+first+'!';
+  document.getElementById('ok-sub').textContent='Your request is in. We\'ve saved your spot while we confirm it.';
+  document.getElementById('ok-date').textContent=b.date.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  document.getElementById('ok-time').textContent=b.range;
+  document.getElementById('ok-ref').textContent='#'+String(b.id||'').slice(0,6).toUpperCase();
+  document.getElementById('ok-svcs').textContent=b.chosen.map(s=>s.name).join(' · ');
+  document.getElementById('ok-total').textContent=money(b.total);
+  document.getElementById('ok-confirm-how').textContent=b.email
+    ?'You\'ll get an email at '+b.email+' as soon as we confirm.'
+    :'We\'ll call or text you shortly to confirm.';
+  document.getElementById('ok-gcal').href=gcalUrl(b);
+  step=5; sync();
+  // Restart the entrance animations each time.
+  document.querySelectorAll('#s5 .rise, #s5 .ok-badge').forEach(el=>{ el.style.animation='none'; void el.offsetWidth; el.style.animation=''; });
+  document.querySelectorAll('#s5 .ok-badge *').forEach(el=>{ el.style.animation='none'; void el.getBoundingClientRect(); el.style.animation=''; });
+  try{ navigator.vibrate&&navigator.vibrate([18,60,28]); }catch(_){}
+  setTimeout(launchConfetti,380);
+}
+// Calendar export: local (floating) times so the event lands at the studio's time.
+const pad2=n=>String(n).padStart(2,'0');
+function calTimes(b){
+  const st=new Date(b.date); st.setHours(9,0,0,0); st.setMinutes(st.getMinutes()+b.startIdx*30);
+  const en=new Date(st.getTime()+b.minutes*60000);
+  const f=d=>d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'T'+pad2(d.getHours())+pad2(d.getMinutes())+'00';
+  return [f(st),f(en)];
+}
+const CAL_LOC='New Special Eyebrows & Beauty, 1420 N Parham Rd, Regency Shopping Mall, Richmond, VA 23229';
+const calTitle=b=>'New Special Eyebrows & Beauty: '+b.chosen.map(s=>s.name).join(', ');
+const calDesc=b=>'Booking request #'+String(b.id||'').slice(0,6).toUpperCase()+' (awaiting confirmation). Questions? Call 804-882-2942.';
+function gcalUrl(b){
+  const [a,z]=calTimes(b);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(calTitle(b))+'&dates='+a+'/'+z+
+    '&ctz=America/New_York&location='+encodeURIComponent(CAL_LOC)+'&details='+encodeURIComponent(calDesc(b));
+}
+document.getElementById('ok-ics').addEventListener('click',()=>{
+  const b=okBooking; if(!b) return;
+  const [a,z]=calTimes(b), e=t=>t.replace(/[\\,;]/g,m=>'\\'+m);
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//New Special Eyebrows & Beauty//Booking//EN','BEGIN:VEVENT',
+    'UID:'+(b.id||Date.now())+'@specialeyebrows.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
+    'DTSTART:'+a,'DTEND:'+z,'SUMMARY:'+e(calTitle(b)),'LOCATION:'+e(CAL_LOC),'DESCRIPTION:'+e(calDesc(b)),
+    'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:Appointment reminder','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));
+  const l=document.createElement('a'); l.href=url; l.download='appointment.ics'; document.body.appendChild(l); l.click(); l.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  track('bk_cal',{t:'ics'});
+});
+document.getElementById('ok-gcal').addEventListener('click',()=>track('bk_cal',{t:'google'}));
+
+// Lightweight confetti in the brand colours (skipped for reduced-motion users).
+let confettiRaf=0;
+function stopConfetti(){ cancelAnimationFrame(confettiRaf); const c=document.getElementById('confetti'); c.getContext('2d').clearRect(0,0,c.width,c.height); }
+function launchConfetti(){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c=document.getElementById('confetti'), r=c.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  c.width=r.width*dpr; c.height=r.height*dpr;
+  const x=c.getContext('2d'); x.scale(dpr,dpr);
+  const cols=['#a82a55','#c9446d','#e9c176','#ffdea5','#7d4c6f','#ffd9df'];
+  const ps=Array.from({length:110},(_,i)=>({
+    x:r.width/2, y:r.height*0.22, a:Math.random()*Math.PI*2, v:4+Math.random()*7,
+    vx:0, vy:0, w:5+Math.random()*6, h:3+Math.random()*4, c:cols[i%cols.length], rot:Math.random()*6, vr:(Math.random()-.5)*.35, round:Math.random()<.3,
+  }));
+  ps.forEach(p=>{ p.vx=Math.cos(p.a)*p.v; p.vy=Math.sin(p.a)*p.v-4; });
+  const t0=performance.now();
+  cancelAnimationFrame(confettiRaf);
+  (function frame(t){
+    const k=(t-t0)/1800; x.clearRect(0,0,r.width,r.height);
+    if(k>=1) return;
+    ps.forEach(p=>{
+      p.vx*=.985; p.vy=p.vy*.985+.22; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr;
+      x.save(); x.globalAlpha=Math.min(1,(1-k)*1.6); x.translate(p.x,p.y); x.rotate(p.rot); x.fillStyle=p.c;
+      if(p.round){ x.beginPath(); x.arc(0,0,p.h/1.5,0,7); x.fill(); } else x.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.rot*2)));
+      x.restore();
+    });
+    confettiRaf=requestAnimationFrame(frame);
+  })(t0);
 }
 
 // ---- Mobile menu ----
+let menuTimer;
 function toggleMenu(){
-  const m=document.getElementById('mob-menu');
+  const m=document.getElementById('mob-menu'), btn=document.getElementById('menu-btn');
   const open=m.classList.contains('translate-x-full');
-  m.classList.toggle('translate-x-full',!open);
+  clearTimeout(menuTimer);
+  if(open){ m.classList.remove('invisible'); requestAnimationFrame(()=>m.classList.remove('translate-x-full')); }
+  else { m.classList.add('translate-x-full'); menuTimer=setTimeout(()=>m.classList.add('invisible'),300); }
   m.setAttribute('aria-hidden',String(!open));
+  btn.setAttribute('aria-expanded',String(open));
   document.body.style.overflow=open?'hidden':'';
+  if(open) setTimeout(()=>m.querySelector('nav a').focus(),60); else btn.focus({preventScroll:true});
 }
 
+// ---- Active section in the navs (scroll-spy) ----
+(function(){
+  const ids=['top','services','about','contact'], seen={};
+  const mark=id=>{
+    document.querySelectorAll('[data-nav]').forEach(a=>{
+      const on=a.dataset.nav===id;
+      if(on) a.setAttribute('aria-current','location'); else a.removeAttribute('aria-current');
+      if(a.classList.contains('bn')){
+        a.classList.toggle('text-primary',on); a.classList.toggle('text-tertiary/70',!on);
+        a.querySelector('.material-symbols-outlined').style.fontVariationSettings=on?"'FILL' 1":"'FILL' 0";
+      } else a.classList.toggle('text-primary',on);
+    });
+  };
+  if(!('IntersectionObserver' in window)){ mark('top'); return; }
+  const io=new IntersectionObserver(es=>{
+    es.forEach(e=>{ seen[e.target.id]=e.isIntersecting?e.intersectionRatio:0; });
+    const best=ids.reduce((a,b)=>(seen[b]||0)>(seen[a]||0)?b:a,'top');
+    mark(best);
+  },{threshold:[0,.15,.3,.5,.7]});
+  ids.forEach(id=>{ const el=document.getElementById(id); if(el) io.observe(el); });
+  mark('top');
+})();
+document.getElementById('yr').textContent=new Date().getFullYear();
+
 // ---- Live validation step 3 ----
-['inp-name','inp-phone'].forEach(id=>{
-  document.getElementById(id).addEventListener('input',()=>{ if(step===3) sync(); });
+['inp-name','inp-phone','inp-email'].forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener('input',()=>validateDetails(false));   // clears a message as soon as it's fixed
+  el.addEventListener('blur',()=>{ if(el.value.trim()){ const e=detailErrors()[id.replace('inp-','')]; showErr(id,e||''); } });
 });
+// Format US phone numbers as they're typed: (804) 555-0123
+document.getElementById('inp-phone').addEventListener('input',e=>{
+  const el=e.target; if(e.inputType&&e.inputType.startsWith('delete')) return;
+  const d=phoneDigits(el.value);
+  if(d.length===10&&!/^\+/.test(el.value)) el.value='('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6);
+});
+// Enter on the details step moves on (except in the notes box).
+document.getElementById('s3').addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.tagName==='INPUT'){ e.preventDefault(); nextStep(); } });
 
 </script>
 

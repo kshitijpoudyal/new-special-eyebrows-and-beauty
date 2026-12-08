@@ -19,6 +19,7 @@ Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is c
 | `email-script/` | Free email sender (Google Apps Script + Gmail): copy into script.google.com |
 | `js/analytics.js` | Visitor analytics on the public site (where people land, what they click, every booking step, errors) |
 | `js/admin-analytics.js` | The admin **Analytics** tab |
+| `js/admin-calendar.js` | The **Calendar** view of Appointments (month / week / day) |
 | `js/services-data.js` | Default services (with durations), categories, reward rules, opening hours |
 | `firestore.rules` | Security rules: **put your admin email(s) here** |
 | `firebase.json` | Firebase CLI config (rules, hosting, emulators) |
@@ -84,11 +85,22 @@ Without the script URL, bookings are still saved and shown in admin, but no emai
 
 The **Staff Login** link is in the site footer, or go to `/admin.html`.
 
-- **Appointments** (opens first; the badge shows how many requests are waiting)
+- **Appointments** (opens first; the badge, and the browser tab title, show how many requests are waiting)
+  - **At a glance**: today's bookings and who's next, requests waiting (and how long the oldest has waited), confirmed appointments in the next 7 days and their expected takings. Tap a card to jump to that list.
+  - **List / Calendar**: switch views with the toggle at the top (your choice is remembered).
+    - **Calendar** has **Month**, **Week** (Mon–Sat) and **Day** views. Pending requests have a dashed gold outline; accepted ones are pink; past ones are grey. Tick *Show declined & cancelled* to include those.
+    - Click a booking to see its details and Accept / Decline / Cancel it without leaving the calendar. Click a day header (week) or a date (month) to open that day.
+    - Click an empty time to add an appointment there.
+  - **New appointment**: for phone calls and walk-ins. Enter the name, phone, optional email, services, date and start time; only times with room left are offered.
+    It's saved as **accepted**, blocks its time on the website straight away, and is marked *Staff* in the list. If an email is entered, tick *Email confirmation* to send the customer the usual "confirmed" email.
+    Typing a rewards member's phone number fills in their name and email.
+  - **Search** (list view) finds appointments by name, phone or email.
+  - A customer who isn't in rewards yet has an **Add to rewards** button that opens the sign-up form already filled in.
   - **Pending**: new requests. **Accept** confirms the booking. **Decline** asks for an optional reason and frees the time.
   - **Upcoming** / **Past**: accepted appointments. Upcoming ones can be **cancelled**, which frees the time.
   - **Declined**: declined and cancelled requests, with the reason.
   - Each card has Call / Text / Email links. If the phone number belongs to a rewards member, a tag opens their rewards card.
+- **What customers see after booking**: a confirmation screen with their date, time, services, total and a short reference number, what happens next, buttons to add it to Google Calendar or Apple / Outlook (.ics, with a 2-hour reminder), directions and the phone number.
 - **How times are blocked**
   - The website offers 30-minute start times from 9:00 AM to 6:00 PM (closed Sundays). The studio closes at 6:30 PM.
   - A request blocks enough 30-minute slots to cover the total duration of the services picked. For example, a 60-min Luxe Facial at 10:00 blocks 10:00 and 10:30.

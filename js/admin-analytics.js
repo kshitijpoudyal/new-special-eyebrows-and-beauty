@@ -335,6 +335,7 @@ function describe(e) {
     case 'bk_ok': return ['check_circle', `<b>Booking saved</b> (${money(e.total)})`, 'an-good'];
     case 'bk_fail': return ['error', `<b>Booking failed:</b> ${e.r === 'slot-taken' ? 'that time was just taken' : esc(e.m || e.r)}`, 'an-bad'];
     case 'bk_email': return ['mail', `Emails: ${esc({ sent: 'sent', unconfigured: 'not set up', failed: 'failed to send', 'no-email': 'no email' }[e.r] || e.r)}`, e.r === 'failed' ? 'an-bad' : 'opacity-60'];
+    case 'bk_cal': return ['calendar_add_on', `Added the appointment to ${e.t === 'google' ? 'Google Calendar' : 'their calendar (.ics)'}`, 'an-good'];
     case 'err': return ['error', `<b>Error:</b> <span class="font-mono text-xs break-all">${esc(e.m)}</span>${e.src ? ` <span class="opacity-60 text-xs">${esc(e.src)}:${e.ln}</span>` : ''}`, 'an-bad'];
     case 'warn': return ['warning', `Warning: <span class="font-mono text-xs break-all">${esc(e.m)}</span>`, 'an-warn'];
     default: return ['circle', esc(e.e)];
