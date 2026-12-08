@@ -4,12 +4,29 @@
   },
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", "firestore.rules", "README.md", "design.md", "**/.*", "**/node_modules/**"]
+    "ignore": [
+      "firebase.json",
+      "firestore.rules",
+      "README.md",
+      "design.md",
+      "**/.*",
+      "**/node_modules/**",
+      "package.json",
+      "package-lock.json",
+      "tailwind.config.js",
+      "src/**"
+    ]
   },
   "emulators": {
     "singleProjectMode": true,
-    "firestore": { "port": 8080 },
-    "auth": { "port": 9099 },
-    "ui": { "enabled": false }
+    "firestore": {
+      "port": 8080
+    },
+    "auth": {
+      "port": 9099
+    },
+    "ui": {
+      "enabled": false
+    }
   }
 }

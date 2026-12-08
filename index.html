@@ -8,36 +8,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,700;1,400&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <script src="js/analytics.js"></script>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<script id="tailwind-config">
-tailwind.config = {
-  darkMode: "class",
-  theme: {
-    extend: {
-      colors: {
-        "error":"#ba1a1a","on-tertiary-fixed-variant":"#653759","secondary":"#775a19",
-        "primary-container":"#c9446d","surface-variant":"#e5e2e0","on-tertiary":"#ffffff",
-        "primary-fixed-dim":"#ffb1c2","surface":"#fcf9f7","on-primary-container":"#fffbff",
-        "surface-container":"#f0edeb","surface-bright":"#fcf9f7","inverse-on-surface":"#f3f0ee",
-        "on-primary":"#ffffff","on-secondary-fixed":"#261900","on-error-container":"#93000a",
-        "inverse-surface":"#30302f","primary":"#a82a55","surface-container-low":"#f6f3f1",
-        "outline-variant":"#ddbfc4","on-secondary-container":"#785a1a","on-background":"#1b1c1b",
-        "on-tertiary-container":"#fffbff","background":"#fcf9f7","tertiary-fixed-dim":"#f1b4dd",
-        "on-surface":"#1b1c1b","primary-fixed":"#ffd9df","on-secondary-fixed-variant":"#5d4201",
-        "surface-container-high":"#eae8e6","outline":"#8a7175","surface-dim":"#dcd9d8",
-        "on-error":"#ffffff","surface-container-lowest":"#ffffff","inverse-primary":"#ffb1c2",
-        "on-primary-fixed-variant":"#8b1040","tertiary-container":"#986488","on-secondary":"#ffffff",
-        "tertiary":"#7d4c6f","on-surface-variant":"#574145","error-container":"#ffdad6",
-        "secondary-fixed-dim":"#e9c176","surface-tint":"#ab2d57","secondary-container":"#fed488",
-        "on-primary-fixed":"#3f0018","on-tertiary-fixed":"#330b2b","tertiary-fixed":"#ffd7ef",
-        "surface-container-highest":"#e5e2e0","secondary-fixed":"#ffdea5"
-      },
-      borderRadius: { "DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px" },
-      fontFamily: { "headline":["Noto Serif"],"body":["Manrope"],"label":["Manrope"] }
-    }
-  }
-}
-</script>
+<link href="favicon.svg" rel="icon" type="image/svg+xml"/>
+<link href="favicon.ico" rel="icon" sizes="32x32"/>
+<link href="apple-touch-icon.png" rel="apple-touch-icon"/>
 <style>
   body { font-family:'Manrope',sans-serif; background-color:#fcf9f7; color:#1b1c1b; }
   .font-serif { font-family:'Noto Serif',serif; }
@@ -162,6 +135,9 @@ tailwind.config = {
     .tcard:hover { transform:none; }
   }
 </style>
+<!-- Built from src/tailwind.css (npm run build:css). Kept last in <head> so it
+     overrides the page styles above, as the old Tailwind CDN script did. -->
+<link href="css/tailwind.css" rel="stylesheet"/>
 </head>
 <body class="bg-surface selection:bg-primary-fixed selection:text-on-primary-fixed-variant">
 

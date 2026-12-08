@@ -1,0 +1,5 @@
+/* Source for css/tailwind.css. Rebuild after changing classes in the HTML/JS:
+   npm install && npm run build:css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
