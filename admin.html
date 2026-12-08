@@ -363,18 +363,11 @@
         <h2 class="font-serif text-3xl md:text-4xl text-on-background">Team &amp; access</h2>
         <p class="text-tertiary text-sm mt-2 max-w-2xl">Choose which staff logins can use the admin page, and which sections each one sees. Only you (<b id="super-email"></b>) can see this tab, and you always have every section. Changes apply right away.</p>
       </div>
-      <form id="team-add-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6" novalidate>
-        <div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-primary">person_add</span><h3 class="font-serif text-xl">Add a staff account</h3></div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
-          <div class="e-group"><label class="e-label mb-1" for="team-email">Email</label><input id="team-email" class="e-input" type="email" autocomplete="off" required/></div>
-          <div class="e-group"><label class="e-label mb-1" for="team-pass">Password <span style="opacity:.5;font-weight:400;text-transform:none;letter-spacing:0">(to create their login; leave empty if they already have one)</span></label><input id="team-pass" class="e-input" type="text" autocomplete="new-password" minlength="6"/></div>
-        </div>
-        <p class="e-label mt-6 mb-2">Sections they can use</p>
-        <div id="team-add-features" class="flex flex-wrap gap-2"></div>
-        <button class="btn btn-primary mt-6">Add account</button>
-      </form>
       <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom">
-        <div class="flex items-center gap-3 mb-1"><span class="material-symbols-outlined text-primary">group</span><h3 class="font-serif text-xl">Staff accounts</h3></div>
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
+          <div class="flex items-center gap-3"><span class="material-symbols-outlined text-primary">group</span><h3 class="font-serif text-xl">Staff accounts</h3></div>
+          <button type="button" id="team-add-btn" class="btn btn-primary"><span class="material-symbols-outlined" style="font-size:18px">person_add</span>Add staff</button>
+        </div>
         <p class="text-tertiary text-xs mb-4">Tap a section to turn it on or off for that account.</p>
         <div id="team-list" class="space-y-3"></div>
       </div>
@@ -560,6 +553,26 @@
     </div>
     <div id="visit-body" class="max-h-[65vh] overflow-y-auto pr-1"></div>
   </div>
+</dialog>
+
+<!-- ===== ADD STAFF DIALOG (team) ===== -->
+<dialog id="team-add-dialog" style="max-width:min(40rem, calc(100vw - 2rem))">
+  <form id="team-add-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 max-h-[90vh] overflow-y-auto" novalidate>
+    <div class="flex items-start justify-between gap-4 mb-6">
+      <h2 class="font-serif text-2xl text-on-background">Add a staff account</h2>
+      <button type="button" id="team-add-close" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container shrink-0" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div class="space-y-5">
+      <div class="e-group"><label class="e-label mb-1" for="team-email">Email</label><input id="team-email" class="e-input" type="email" autocomplete="off" required/></div>
+      <div class="e-group"><label class="e-label mb-1" for="team-pass">Password <span style="opacity:.5;font-weight:400;text-transform:none;letter-spacing:0">(to create their login; leave empty if they already have one)</span></label><input id="team-pass" class="e-input" type="text" autocomplete="new-password" minlength="6"/></div>
+    </div>
+    <p class="e-label mt-6 mb-2">Sections they can use</p>
+    <div id="team-add-features" class="flex flex-wrap gap-2"></div>
+    <div class="flex justify-end gap-3 mt-8">
+      <button type="button" id="team-add-cancel" class="btn btn-soft">Cancel</button>
+      <button type="submit" class="btn btn-primary">Add account</button>
+    </div>
+  </form>
 </dialog>
 
 <!-- ===== MEMBER DIALOG ===== -->

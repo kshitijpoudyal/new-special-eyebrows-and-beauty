@@ -1390,6 +1390,15 @@ $('team-add-features').addEventListener('click', (e) => {
   addFeatures[b.dataset.feature] = !addFeatures[b.dataset.feature];
   renderAddFeatures();
 });
+$('team-add-btn').addEventListener('click', () => {
+  $('team-add-form').reset();
+  addFeatures = { appointments: true, rewards: true };
+  renderAddFeatures();
+  $('team-add-dialog').showModal();
+  $('team-email').focus();
+});
+$('team-add-close').addEventListener('click', () => $('team-add-dialog').close());
+$('team-add-cancel').addEventListener('click', () => $('team-add-dialog').close());
 
 // ---------- login activity (super admin) ----------
 const LOGIN_REASON = {
@@ -1460,7 +1469,7 @@ $('login-prune').addEventListener('click', async (e) => {
 
 function renderTeam() {
   if (!team.length) {
-    $('team-list').innerHTML = '<p class="text-tertiary text-sm">No other staff accounts yet. Add one above.</p>';
+    $('team-list').innerHTML = '<p class="text-tertiary text-sm">No other staff accounts yet. Use Add staff to add one.</p>';
     return;
   }
   $('team-list').innerHTML = team.map((m) => {
@@ -1529,7 +1538,7 @@ $('team-add-form').addEventListener('submit', async (e) => {
   if (!/^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(email)) return toast('Enter a valid email.', true);
   if (email === SUPER_ADMIN) return toast('That’s the super admin account — it already has everything.', true);
   if (pass && pass.length < 6) return toast('Password must be at least 6 characters.', true);
-  await busy(e.submitter || $('team-add-form').querySelector('button'), async () => {
+  await busy(e.submitter || $('team-add-form').querySelector('[type=submit]'), async () => {
     let login = '';
     if (pass) login = await createLogin(email, pass);
     await setDoc(doc(db, 'access', email), {
@@ -1537,6 +1546,7 @@ $('team-add-form').addEventListener('submit', async (e) => {
       addedAt: serverTimestamp(), addedBy: auth.currentUser.email,
     }, { merge: true });
     $('team-email').value = ''; $('team-pass').value = '';
+    $('team-add-dialog').close();
     toast(login === 'created' ? `Login created for ${email}. Share the password with them.`
       : login === 'exists' ? `${email} already had a login (password unchanged). Access saved.`
       : `Access saved for ${email}. They need a login: create one with a password here or in Firebase.`);
