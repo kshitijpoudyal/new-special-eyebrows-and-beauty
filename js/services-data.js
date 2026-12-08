@@ -12,6 +12,15 @@ window.DEFAULT_SERVICES = [
   {id:'basic-henna', name:'Basic Henna', cat:'treatments', price:10, duration:30},
 ];
 
+/** Length of a service in minutes. Services saved before lengths existed have no
+ *  `duration`, so fall back to the default menu's length for the same id, then 30. */
+window.serviceMinutes = (s) => {
+  const d = Number(s && s.duration);
+  if (d > 0) return d;
+  const def = s && window.DEFAULT_SERVICES.find((x) => x.id === s.id);
+  return (def && def.duration) || 30;
+};
+
 window.SERVICE_CATEGORIES = {
   threading:  'Threading',
   tinting:    'Tinting & Color',
@@ -118,6 +127,21 @@ window.hoursSummary = () => {
     days: g.from === g.to ? window.WEEKDAYS[g.from] : order.indexOf(g.to) - order.indexOf(g.from) === 1 ? short(g.from) + ' & ' + short(g.to) : short(g.from) + ' – ' + short(g.to),
     time: g.time,
   }));
+};
+/** The studio's own date and time (Richmond, VA), whatever the visitor's time zone:
+ *  { key: 'YYYY-MM-DD', date: Date at local midnight of that day, mins: minutes after midnight }. */
+window.SALON_TZ = 'America/New_York';
+window.salonNow = () => {
+  const now = new Date();
+  try {
+    const p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: window.SALON_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(now).forEach((x) => { p[x.type] = x.value; });
+    return { key: `${p.year}-${p.month}-${p.day}`, date: new Date(+p.year, +p.month - 1, +p.day), mins: (+p.hour % 24) * 60 + +p.minute };
+  } catch (_) {
+    const d = new Date(now); d.setHours(0, 0, 0, 0);
+    return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, date: d, mins: now.getHours() * 60 + now.getMinutes() };
+  }
 };
 /** Number of 30-min slots needed for a total duration in minutes (min 1). */
 window.slotsFor = (minutes) => Math.max(1, Math.ceil((Number(minutes) || 0) / 30));

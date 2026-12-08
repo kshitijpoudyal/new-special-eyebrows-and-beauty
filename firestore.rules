@@ -68,9 +68,29 @@ service cloud.firestore {
         && (d.email == null || (d.email is string && d.email.size() <= 200))
         && d.notes is string && d.notes.size() <= 1000
         && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && d.startIdx is int && d.slotCount is int
+        && d.startIdx is int && d.slotCount is int && d.slotCount >= 1 && d.slotCount <= 20
         && d.services is list && d.services.size() >= 1 && d.services.size() <= 30
-        && d.slotIds is list && d.slotIds.size() >= 1 && d.slotIds.size() <= 20;
+        && d.slotIds is list && d.slotIds.size() == d.slotCount
+        && bookableTime(d.date, d.startIdx, d.slotCount);
+    }
+    // The day of a 'YYYY-MM-DD' key, as a timestamp (midnight UTC).
+    function dayOf(key) {
+      return timestamp.date(int(key.split('-')[0]), int(key.split('-')[1]), int(key.split('-')[2]));
+    }
+    function toMinutes(hhmm) { return int(hhmm.split(':')[0]) * 60 + int(hhmm.split(':')[1]); }
+    // A visitor's booking must be from today (Richmond time, so allow two days of
+    // slack for time zones) up to ~3 months ahead, on an open day, and start
+    // at or after opening and end by closing (settings/hours). Slot index 0 = 9:00 AM.
+    function bookableTime(key, startIdx, slotCount) {
+      return dayOf(key) >= request.time - duration.value(2, 'd')
+        && dayOf(key) <= request.time + duration.value(100, 'd')
+        && (!exists(/databases/$(database)/documents/settings/hours)
+            || openFor(get(/databases/$(database)/documents/settings/hours).data.days[dayOf(key).dayOfWeek() % 7],
+                       540 + startIdx * 30, 540 + (startIdx + slotCount) * 30));
+    }
+    function openFor(day, startMin, endMin) {
+      return !day.get('closed', false)
+        && startMin >= toMinutes(day.open) && endMin <= toMinutes(day.close);
     }
 
     // Booked time blocks: public (no personal info) so the calendar can show
@@ -78,12 +98,26 @@ service cloud.firestore {
     // appointment that lists it; existing blocks can't be overwritten.
     match /slots/{id} {
       allow read: if true;
-      allow create: if can('appointments') || (
-        request.resource.data.keys().hasOnly(['date', 'idx', 'seat', 'appt'])
-        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appt)).data.status == 'pending'
-        && id in getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appt)).data.slotIds
-      );
+      allow create: if can('appointments') || validNewSlot(id, request.resource.data,
+        getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appt)).data);
       allow update, delete: if can('appointments');
+    }
+    // slots/{date}_{idx}_{seat} must belong to the pending appointment created
+    // in the same write, sit inside its time, and use a seat below capacity.
+    function validNewSlot(id, s, a) {
+      return s.keys().hasOnly(['date', 'idx', 'seat', 'appt'])
+        && a.status == 'pending'
+        && id in a.slotIds
+        && s.date is string && s.idx is int && s.seat is int
+        && id == s.date + '_' + string(s.idx) + '_' + string(s.seat)
+        && s.date == a.date
+        && s.idx >= a.startIdx && s.idx < a.startIdx + a.slotCount
+        && s.seat >= 0 && s.seat < capacity();
+    }
+    function capacity() {
+      return exists(/databases/$(database)/documents/settings/booking)
+        ? get(/databases/$(database)/documents/settings/booking).data.get('capacity', 1)
+        : 1;
     }
 
     // Visitor analytics (js/analytics.js): one doc per website visit, with the
