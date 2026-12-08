@@ -2,7 +2,7 @@ import { app, db, useEmulator } from './firebase-config.js';
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot,
-  query, orderBy, limit, runTransaction, serverTimestamp, writeBatch,
+  query, orderBy, limit, runTransaction, serverTimestamp, writeBatch, where,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import {
   getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut,
@@ -10,6 +10,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { initAnalytics, showAnalytics, resetAnalytics } from './admin-analytics.js';
 import { confirmDialog } from './confirm-dialog.js';
+import { deviceInfo, deviceExtras, ipInfo, uaSummary, placeOf } from './client-info.js';
 
 const $ = (id) => document.getElementById(id);
 const CATS = window.SERVICE_CATEGORIES;
@@ -97,17 +98,37 @@ let unsubHistory = null;
 let isSuper = false;
 let can = {};                 // feature -> true for the signed-in account
 let team = [];                // super admin: access docs of all staff
+let logins = [];              // super admin: latest sign-in attempts
+let loginFilter = 'all';
 let currentTab = 'appointments';
 
 // ---------- auth ----------
+// Every sign-in attempt and password-reset request is logged to `logins`
+// (shown to the super admin in Team → Login activity). Never blocks sign-in.
+ipInfo();                                   // start the IP lookup early so it's ready
+async function logLogin(kind, email, ok, code = '') {
+  try {
+    const [ipr, extras] = await Promise.all([ipInfo(), deviceExtras()]);
+    await setDoc(doc(collection(db, 'logins')), {
+      kind, email: String(email || '').toLowerCase().slice(0, 200), ok, code: String(code || '').slice(0, 100),
+      at: serverTimestamp(),
+      ...(ipr ? { ip: ipr.ip, geo: ipr.geo || {} } : {}),
+      dev: { ...deviceInfo(), ...extras },
+    });
+  } catch (err) { console.warn('Could not log sign-in attempt:', err); }
+}
+
 $('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('login-error').hidden = true;
   const btn = $('login-btn');
   btn.disabled = true; btn.textContent = 'Signing in…';
+  const email = $('login-email').value.trim();
   try {
-    await signInWithEmailAndPassword(auth, $('login-email').value.trim(), $('login-pass').value);
+    await signInWithEmailAndPassword(auth, email, $('login-pass').value);
+    logLogin('login', email, true);
   } catch (err) {
+    logLogin('login', email, false, err.code || err.message);
     $('login-error').textContent = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(err.code)
       ? 'Incorrect email or password.' : errMsg(err);
     $('login-error').hidden = false;
@@ -116,8 +137,8 @@ $('login-form').addEventListener('submit', async (e) => {
 $('forgot-btn').addEventListener('click', async () => {
   const email = $('login-email').value.trim();
   if (!email) { $('login-error').textContent = 'Enter your email above first.'; $('login-error').hidden = false; return; }
-  try { await sendPasswordResetEmail(auth, email); toast('Password reset email sent.'); }
-  catch (err) { toast(errMsg(err), true); }
+  try { await sendPasswordResetEmail(auth, email); toast('Password reset email sent.'); logLogin('reset', email, true); }
+  catch (err) { toast(errMsg(err), true); logLogin('reset', email, false, err.code || err.message); }
 });
 $('signout-btn').addEventListener('click', () => signOut(auth));
 
@@ -131,7 +152,7 @@ onAuthStateChanged(auth, (user) => {
   accessUnsubs.forEach((u) => u()); accessUnsubs = [];
   $('login-view').hidden = !!user;
   $('app-view').hidden = !user;
-  members = []; appointments = []; selectedId = null; team = []; can = {}; resetAnalytics();
+  members = []; appointments = []; selectedId = null; team = []; logins = []; $('login-list').innerHTML = ''; can = {}; resetAnalytics();
   if (!user) return;
   $('user-email').textContent = user.email;
   // Staff visits to the public site shouldn't count in Analytics (see js/analytics.js).
@@ -148,6 +169,14 @@ onAuthStateChanged(auth, (user) => {
       team = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.id.localeCompare(b.id));
       renderTeam();
     }, (e) => { console.error(e); toast(errMsg(e), true); }));
+    accessUnsubs.push(onSnapshot(query(collection(db, 'logins'), orderBy('at', 'desc'), limit(200)), (snap) => {
+      logins = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderLogins();
+    }, (e) => {
+      console.error(e);
+      $('login-list').innerHTML = `<p class="text-error text-sm">${e?.code === 'permission-denied'
+        ? 'Permission denied: publish the latest firestore.rules (it adds the "logins" rules).' : esc(errMsg(e))}</p>`;
+    }));
   } else {
     // Follow this account's access live, so the owner's changes show up right away.
     accessUnsubs.push(onSnapshot(doc(db, 'access', email), (snap) => {
@@ -918,6 +947,73 @@ $('team-add-features').addEventListener('click', (e) => {
   const b = e.target.closest('[data-feature]'); if (!b) return;
   addFeatures[b.dataset.feature] = !addFeatures[b.dataset.feature];
   renderAddFeatures();
+});
+
+// ---------- login activity (super admin) ----------
+const LOGIN_REASON = {
+  'auth/invalid-credential': 'Wrong email or password', 'auth/wrong-password': 'Wrong password',
+  'auth/user-not-found': 'No account with this email', 'auth/invalid-email': 'Not a valid email',
+  'auth/too-many-requests': 'Too many attempts — temporarily locked', 'auth/user-disabled': 'Account disabled',
+  'auth/network-request-failed': 'Network error', 'auth/missing-password': 'No password entered',
+};
+function renderLogins() {
+  const dayAgo = Date.now() - 86400e3;
+  const failed24 = logins.filter((l) => l.kind === 'login' && !l.ok && l.at?.toMillis?.() > dayAgo).length;
+  const ips24 = new Set(logins.filter((l) => l.kind === 'login' && !l.ok && l.at?.toMillis?.() > dayAgo && l.ip).map((l) => l.ip)).size;
+  $('login-summary').innerHTML = `Every sign-in attempt and password-reset request on this page, with the IP address, approximate location and device. Latest 200 shown.` +
+    (failed24 ? ` <b class="text-error">${failed24} failed sign-in${failed24 === 1 ? '' : 's'} in the last 24 hours${ips24 > 1 ? ` from ${ips24} IP addresses` : ''}.</b>` : '');
+  const list = loginFilter === 'failed' ? logins.filter((l) => !l.ok) : logins;
+  if (!list.length) { $('login-list').innerHTML = `<p class="text-tertiary text-sm">${loginFilter === 'failed' ? 'No failed attempts.' : 'No sign-in attempts recorded yet.'}</p>`; return; }
+  $('login-list').innerHTML = list.map((l) => {
+    const d = l.dev || {}, g = l.geo || {};
+    const { browser, os } = uaSummary(d.ua || '');
+    const devTxt = `${browser} on ${os}${d.model ? ` (${d.model})` : ''}`;
+    const chip = l.kind === 'reset'
+      ? `<span class="appt-chip st-pending">Reset${l.ok ? '' : ' failed'}</span>`
+      : l.ok ? '<span class="appt-chip st-accepted">Signed in</span>' : '<span class="appt-chip st-failed">Failed</span>';
+    const reason = l.ok ? '' : (LOGIN_REASON[l.code] || l.code || '');
+    const row = (k, v) => (v || v === 0 ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
+    return `<details class="login-row rounded-2xl bg-surface-container-low">
+      <summary class="p-3 md:px-4 flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-1">
+        <span class="w-24 shrink-0">${chip}</span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-semibold text-on-background truncate">${esc(l.email || '(no email)')}</span>
+          <span class="block text-xs text-tertiary truncate">${[reason, l.ip, placeOf(g), devTxt].filter(Boolean).map(esc).join(' · ')}</span>
+        </span>
+        <span class="text-xs text-tertiary/80 shrink-0">${fmtDate(l.at, true)}</span>
+        <span class="material-symbols-outlined login-caret text-tertiary/50 shrink-0 transition-transform" style="font-size:18px">expand_more</span>
+      </summary>
+      <dl class="kv px-4 pb-4 pt-1">
+        ${row('Result', l.kind === 'reset' ? `Password reset ${l.ok ? 'requested' : 'failed'}` : l.ok ? 'Signed in' : 'Failed')}
+        ${row('Reason', reason && l.code && reason !== l.code ? `${reason} (${l.code})` : reason)}
+        ${row('IP address', l.ip || 'unknown (lookup blocked)')}
+        ${row('Location', placeOf(g) + (g.postal ? ` ${g.postal}` : ''))}
+        ${row('Internet provider', [g.isp, g.asn].filter(Boolean).join(' · '))}
+        ${g.lat != null ? `<dt>Map</dt><dd><a class="text-primary underline" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(g.lat + ',' + g.lon)}">Approximate area</a></dd>` : ''}
+        ${row('Device', devTxt + (d.osv ? `, OS ${d.osv}` : '') + (d.mobile ? ' · mobile' : ''))}
+        ${row('Screen', [d.scr, d.dpr && d.dpr !== 1 ? `@${d.dpr}x` : '', d.vw ? `window ${d.vw}` : ''].filter(Boolean).join(' '))}
+        ${row('Language', d.lang)}
+        ${row('Time zone', d.tz)}
+        ${row('Hardware', [d.cores ? `${d.cores} CPU cores` : '', d.mem ? `${d.mem} GB memory` : '', d.touch ? 'touch screen' : ''].filter(Boolean).join(', '))}
+        ${row('Connection', d.net)}
+        ${row('User agent', d.ua)}
+      </dl>
+    </details>`;
+  }).join('');
+}
+$('login-filter').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-login-filter]'); if (!b) return;
+  loginFilter = b.dataset.loginFilter;
+  document.querySelectorAll('#login-filter [data-login-filter]').forEach((x) => x.classList.toggle('on', x === b));
+  renderLogins();
+});
+$('login-prune').addEventListener('click', async (e) => {
+  if (!await confirmDialog({ title: 'Delete old login entries?', message: 'Login activity older than 90 days will be deleted. This can’t be undone.', confirmText: 'Delete', danger: true })) return;
+  await busy(e.currentTarget, async () => {
+    const snap = await getDocs(query(collection(db, 'logins'), where('at', '<', new Date(Date.now() - 90 * 86400e3))));
+    await deleteDocsInChunks(snap.docs.map((d) => d.ref));
+    toast(snap.size ? `Deleted ${snap.size} old entr${snap.size === 1 ? 'y' : 'ies'}.` : 'Nothing older than 90 days.');
+  });
 });
 
 function renderTeam() {
