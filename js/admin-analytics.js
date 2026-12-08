@@ -4,6 +4,7 @@
 import {
   collection, query, where, orderBy, limit, getDocs, writeBatch, doc,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { confirmDialog } from './confirm-dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -359,7 +360,7 @@ function openVisit(id) {
 
 // ---------- housekeeping ----------
 async function prune() {
-  if (!confirm('Delete all recorded visits older than 90 days? This can’t be undone.')) return;
+  if (!await confirmDialog({ title: 'Delete old visits?', message: 'All recorded visits older than 90 days will be deleted. This can’t be undone.', confirmText: 'Delete', danger: true })) return;
   const cutoff = Date.now() - 90 * 86400e3;
   let total = 0;
   try {
