@@ -125,6 +125,7 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - **Pending and accepted** requests block their time. **Declined and cancelled** ones release it.
   - **Settings → Booking** sets how many customers you can take at the same time. A time is unavailable once that many bookings overlap it.
   - If two people pick the same last spot at the same moment, the second is asked to choose another time.
+- **Settings → Social media**: add up to 5 links (Instagram, Facebook, TikTok, YouTube, X, Threads, Pinterest, Snapchat, WhatsApp, Google reviews, Yelp or any other web address). Paste a link and the platform is picked for you; use the arrows to set the order. They're saved in Firestore (`settings/social`) and shown as icons in the **Contact** section and the footer of the website. With no links saved, both spots stay hidden.
 
 - **Rewards**
   - **New**: sign up a member (name, phone, optional email). The phone number is the unique ID, so duplicates are blocked.

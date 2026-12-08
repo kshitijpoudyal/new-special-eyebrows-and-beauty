@@ -382,6 +382,13 @@
                 </div>
               </div>
             </div>
+            <div id="social-contact" hidden><div class="flex items-start gap-5">
+              <div class="w-11 h-11 bg-primary/10 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-primary" style="font-size:1.25rem">favorite</span></div>
+              <div>
+                <p class="text-secondary uppercase text-xs tracking-widest font-bold mb-3">Follow Us</p>
+                <div id="social-contact-list" class="flex flex-wrap gap-3"><!-- filled from Firebase (admin → Settings → Social media) --></div>
+              </div>
+            </div></div>
           </div>
           <button onclick="openModal()" class="gradient-btn text-white px-10 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform">Book Online</button>
         </div>
@@ -412,6 +419,7 @@
     <div>
       <span class="font-serif text-xl text-primary mb-5 block">New Special Eyebrows &amp; Beauty</span>
       <p class="text-tertiary font-light text-sm leading-relaxed max-w-xs">Crafting perfection since 2012. Our mission is to enhance your natural beauty through precision and care.</p>
+      <div id="social-footer-wrap" class="mt-6" hidden><div id="social-footer" class="flex flex-wrap gap-3"><!-- filled from Firebase (admin → Settings → Social media) --></div></div>
     </div>
     <div class="flex flex-col space-y-3">
       <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-3">Explore</h4>
@@ -615,6 +623,7 @@
 
 <!-- ===== SCRIPT ===== -->
 <script src="js/services-data.js"></script>
+<script src="js/social-links.js"></script>
 <script src="js/email-config.js"></script>
 <script>
 window.track=window.track||function(){};  // analytics may be blocked; booking must still work
@@ -645,6 +654,16 @@ function renderHours(){
     :'<p class="text-on-background text-base">'+esc(g.days)+': <span class="font-semibold">'+esc(g.time)+'</span></p>').join('');
 }
 renderHours();
+// Social media links (admin → Settings → Social media). Hidden until some are saved.
+function renderSocial(links){
+  links=window.normalizeSocial({links});
+  const a=(l,cls,sz)=>{ const n=window.SOCIAL_PLATFORMS[l.platform].name, lbl=l.platform==='other'?'Visit us online':n;
+    return '<a href="'+esc(l.url)+'" target="_blank" rel="noopener" class="'+cls+'" aria-label="'+esc(lbl)+'" title="'+esc(lbl)+'" onclick="track(\'social\',{p:\''+l.platform+'\'})">'+window.socialIcon(l.platform,sz)+'</a>'; };
+  document.getElementById('social-contact-list').innerHTML=links.map(l=>a(l,'w-11 h-11 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary hover:text-white transition-colors',20)).join('');
+  document.getElementById('social-footer').innerHTML=links.map(l=>a(l,'w-10 h-10 rounded-full flex items-center justify-center text-tertiary hover:text-primary hover:bg-primary/10 transition-colors',18)).join('');
+  document.getElementById('social-contact').hidden=document.getElementById('social-footer-wrap').hidden=!links.length;
+}
+window.renderSocial=renderSocial;
 window.addEventListener('hours-change',()=>{
   renderHours();
   if(document.getElementById('bk-modal').classList.contains('bk-open')){
@@ -1188,6 +1207,11 @@ if (db) {
   getDoc(doc(db, 'settings', 'hours'))
     .then((snap) => { if (snap.exists()) window.applyHours(snap.data()); })
     .catch((err) => console.warn('Could not load store hours; showing defaults.', err));
+
+  // Social media links (admin → Settings → Social media).
+  getDoc(doc(db, 'settings', 'social'))
+    .then((snap) => { if (snap.exists()) window.renderSocial(snap.data().links); })
+    .catch((err) => console.warn('Could not load social links.', err));
 
   try {
     const snap = await getDocs(collection(db, 'services'));

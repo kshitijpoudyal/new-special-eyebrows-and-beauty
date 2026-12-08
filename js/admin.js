@@ -88,6 +88,8 @@ let members = [];
 let services = [];
 let rules = { ...window.DEFAULT_REWARDS };
 let booking = { ...window.DEFAULT_BOOKING };
+let social = [];             // settings/social links as saved (website shows these)
+let socialSaved = false;
 let hoursSaved = false;        // settings/hours exists (else the website uses DEFAULT_HOURS)
 let appointments = [];
 let apptFilter = 'pending';
@@ -236,6 +238,12 @@ function startListeners() {
     fillHours();
     renderCalendar();
     if ($('new-appt-dialog').open) renderNaTimes();
+  }, onErr));
+  // Social media links shown on the website (public doc).
+  unsubs.push(onSnapshot(doc(db, 'settings', 'social'), (snap) => {
+    socialSaved = snap.exists();
+    social = window.normalizeSocial(snap.exists() ? snap.data() : null);
+    fillSocial();
   }, onErr));
   // Admin-only doc (not under /settings, which is public) read by the email script.
   if (can.settings) unsubs.push(onSnapshot(doc(db, 'private', 'notifications'), (snap) => {
@@ -1245,6 +1253,111 @@ $('hours-form').addEventListener('submit', async (e) => {
     hoursDirty = false;
     fillHours(true);
     toast('Store hours saved. The website and booking times use them now.');
+  });
+});
+
+// ---------- Social media ----------
+// Up to SOCIAL_MAX links, saved to settings/social and shown as icons in the
+// website's Contact section and footer (js/social-links.js has the platforms).
+let socialDirty = false;
+let socialDraft = [];
+function socialRowHtml(l, i, n) {
+  const opts = Object.entries(window.SOCIAL_PLATFORMS)
+    .map(([k, p]) => `<option value="${k}"${k === l.platform ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  return `<div class="social-row" data-i="${i}">
+    <span class="social-ico">${window.socialIcon(l.platform)}</span>
+    <select class="e-input social-platform" aria-label="Link ${i + 1} platform">${opts}</select>
+    <input type="url" class="e-input social-url" value="${esc(l.url)}" placeholder="https://instagram.com/yourpage" aria-label="Link ${i + 1} address" maxlength="300" inputmode="url" autocomplete="off"/>
+    <div class="social-acts">
+      <button type="button" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move link ${i + 1} up" title="Move up"><span class="material-symbols-outlined">arrow_upward</span></button>
+      <button type="button" data-act="down" ${i === n - 1 ? 'disabled' : ''} aria-label="Move link ${i + 1} down" title="Move down"><span class="material-symbols-outlined">arrow_downward</span></button>
+      <button type="button" data-act="remove" aria-label="Remove link ${i + 1}" title="Remove"><span class="material-symbols-outlined">delete</span></button>
+    </div>
+  </div>`;
+}
+function renderSocialRows() {
+  const n = socialDraft.length;
+  $('social-rows').innerHTML = n ? socialDraft.map((l, i) => socialRowHtml(l, i, n)).join('')
+    : '<p class="text-tertiary text-sm italic py-2">No links yet. The website hides the social icons until you add one.</p>';
+  $('social-add').disabled = n >= window.SOCIAL_MAX;
+  $('social-add').title = n >= window.SOCIAL_MAX ? `You can add up to ${window.SOCIAL_MAX} links.` : '';
+}
+function fillSocial(force) {
+  if (socialDirty && !force) return;           // don't wipe what someone is typing
+  socialDraft = social.map((l) => ({ ...l }));
+  renderSocialRows();
+  $('social-summary').textContent = !socialSaved ? 'Not saved yet. The website shows no social links.'
+    : social.length ? `On the website now: ${social.map((l) => window.SOCIAL_PLATFORMS[l.platform].name).join(' · ')}`
+    : 'The website shows no social links.';
+}
+$('social-rows').addEventListener('input', (e) => {
+  const row = e.target.closest('.social-row');
+  if (!row) return;
+  socialDirty = true;
+  const l = socialDraft[Number(row.dataset.i)];
+  if (e.target.classList.contains('social-url')) {
+    l.url = e.target.value.trim();
+    // Pasted a link while the platform is still the default guess: pick it for them.
+    const g = window.guessSocialPlatform(l.url);
+    if (g && g !== 'other' && !l.touched && g !== l.platform) {
+      l.platform = g;
+      row.querySelector('.social-platform').value = g;
+      row.querySelector('.social-ico').innerHTML = window.socialIcon(g);
+    }
+  }
+});
+$('social-rows').addEventListener('change', (e) => {
+  const row = e.target.closest('.social-row');
+  if (!row || !e.target.classList.contains('social-platform')) return;
+  socialDirty = true;
+  const l = socialDraft[Number(row.dataset.i)];
+  l.platform = e.target.value; l.touched = true;
+  row.querySelector('.social-ico').innerHTML = window.socialIcon(l.platform);
+});
+$('social-rows').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const i = Number(b.closest('.social-row').dataset.i), act = b.dataset.act;
+  socialDirty = true;
+  if (act === 'remove') socialDraft.splice(i, 1);
+  else {
+    const j = act === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= socialDraft.length) return;
+    [socialDraft[i], socialDraft[j]] = [socialDraft[j], socialDraft[i]];
+  }
+  renderSocialRows();
+});
+$('social-add').addEventListener('click', () => {
+  if (socialDraft.length >= window.SOCIAL_MAX) return toast(`You can add up to ${window.SOCIAL_MAX} links.`, true);
+  const used = new Set(socialDraft.map((l) => l.platform));
+  const platform = ['instagram', 'facebook', 'tiktok', 'youtube', 'google'].find((k) => !used.has(k)) || 'other';
+  socialDirty = true;
+  socialDraft.push({ platform, url: '' });
+  renderSocialRows();
+  $('social-rows').querySelector('.social-row:last-child .social-url')?.focus();
+});
+$('social-reset').addEventListener('click', () => { socialDirty = false; fillSocial(true); });
+$('social-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const links = [];
+  for (const [i, l] of socialDraft.entries()) {
+    let url = (l.url || '').trim();
+    if (!url) continue;                          // empty rows are dropped
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    let ok = false;
+    try { const u = new URL(url); ok = /^https?:$/.test(u.protocol) && u.hostname.includes('.'); } catch (err) { /* not a URL */ }
+    if (!ok || url.length > 300 || /[\s<>"']/.test(url)) {
+      $('social-rows').querySelectorAll('.social-url')[i]?.focus();
+      return toast(`Link ${i + 1} doesn’t look like a web address.`, true);
+    }
+    links.push({ platform: l.platform, url });
+  }
+  if (links.length > window.SOCIAL_MAX) return toast(`You can add up to ${window.SOCIAL_MAX} links.`, true);
+  await busy(e.submitter || $('social-form').querySelector('button[type=submit]'), async () => {
+    await setDoc(doc(db, 'settings', 'social'), { links, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || null });
+    socialDirty = false;
+    fillSocial(true);
+    toast(links.length ? 'Social links saved. They’re on the website now.' : 'Social links removed from the website.');
   });
 });
 
