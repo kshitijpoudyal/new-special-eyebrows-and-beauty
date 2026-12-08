@@ -157,6 +157,12 @@
   .tl-now { position:absolute; left:0; right:0; height:2px; background:#ba1a1a; z-index:2; pointer-events:none; }
   .tl-now::before { content:''; position:absolute; left:-5px; top:-4px; width:10px; height:10px; border-radius:9999px; background:#ba1a1a; }
   .tl-closed { display:flex; align-items:center; justify-content:center; height:100%; color:rgba(87,65,69,.6); font-size:.75rem; font-style:italic; background:repeating-linear-gradient(135deg,#fbfaf9 0 6px,#f6f3f1 6px 12px); }
+  /* Settings → Store hours */
+  .hours-row { display: grid; grid-template-columns: 9.5rem minmax(0, 8.5rem) auto minmax(0, 8.5rem) auto; align-items: center; gap: .75rem; padding: .35rem 0; }
+  .hours-day { display: flex; align-items: center; gap: .6rem; font-weight: 600; cursor: pointer; }
+  .hours-day input { width: 1.1rem; height: 1.1rem; accent-color: #a82a55; }
+  .hours-row input[type=time]:disabled { opacity: .35; }
+  @media (max-width: 640px) { .hours-row { grid-template-columns: 1fr 1fr; } .hours-day { grid-column: 1 / -1; } .hours-row > span.text-sm:not(.hours-closed) { display: none; } }
 </style>
 <!-- Built from src/tailwind.css (npm run build:css). Kept last in <head> so it
      overrides the page styles above, as the old Tailwind CDN script did. -->
@@ -472,6 +478,18 @@
         <span class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-2 block">Studio</span>
         <h2 class="font-serif text-3xl md:text-4xl text-on-background">Settings</h2>
       </div>
+      <form id="hours-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6" novalidate>
+        <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">schedule</span><h3 class="font-serif text-xl">Store hours</h3></div>
+        <p class="text-tertiary text-xs mb-4 max-w-lg">Shown in the Hours section of the website. Customers can book times that start at opening and finish by closing. Untick a day to close it.</p>
+        <div id="hours-rows"></div>
+        <div class="flex flex-col md:flex-row md:items-center gap-4 mt-5">
+          <div class="flex gap-3">
+            <button type="submit" class="btn btn-primary">Save store hours</button>
+            <button type="button" id="hours-reset" class="btn btn-soft">Undo changes</button>
+          </div>
+          <p id="hours-summary" class="text-tertiary text-sm"></p>
+        </div>
+      </form>
       <form id="booking-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6 flex flex-col md:flex-row md:items-end gap-6" novalidate>
         <div class="flex-1">
           <div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-primary">event_available</span><h3 class="font-serif text-xl">Booking</h3></div>

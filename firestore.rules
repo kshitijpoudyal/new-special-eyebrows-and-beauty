@@ -30,7 +30,26 @@ service cloud.firestore {
     }
     match /settings/{id} {
       allow read: if true;
-      allow write: if can('settings') || can('services');   // "Load default services" also creates these
+      // "Load default services" also creates these. Store hours (settings/hours)
+      // drive the website's hours and booking times, so only Settings staff edit them.
+      allow write: if id == 'hours'
+        ? can('settings') && validHours(request.resource.data)
+        : can('settings') || can('services');
+    }
+    // settings/hours = { days: [7 × {closed:true} or {open:'HH:MM', close:'HH:MM'}], updatedAt, updatedBy }
+    function validHours(d) {
+      return d.keys().hasOnly(['days', 'updatedAt', 'updatedBy'])
+        && d.days is list && d.days.size() == 7
+        && validDay(d.days[0]) && validDay(d.days[1]) && validDay(d.days[2]) && validDay(d.days[3])
+        && validDay(d.days[4]) && validDay(d.days[5]) && validDay(d.days[6]);
+    }
+    function validDay(x) {
+      return x is map && (
+        (x.keys().hasOnly(['closed']) && x.closed == true)
+        || (x.keys().hasOnly(['open', 'close'])
+            && x.open is string && x.open.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+            && x.close is string && x.close.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+            && x.close > x.open));
     }
 
     // Booking requests contain personal info: anyone may *submit* a pending

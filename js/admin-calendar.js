@@ -11,12 +11,11 @@ const pad = (n) => String(n).padStart(2, '0');
 const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const SLOTS = () => window.SLOT_LABELS;
-const ampm = (idx) => `${shortTime(idx)}${OPEN_MIN + idx * 30 < 720 ? 'a' : 'p'}`;   // "10a", "2:30p"                 // 30-min start times, index 0 = 9:00 AM
-const ROWS = () => SLOTS().length + 1;                   // + the last half hour before closing
-const OPEN_MIN = 9 * 60;
+// 30-min slots, index 0 = 9:00 AM; opening hours come from js/services-data.js
+// (window.HOURS, kept in sync with settings/hours by js/admin.js).
+const ampm = (idx) => `${shortTime(idx)}${window.slotMinutes(idx) < 720 ? 'a' : 'p'}`;   // "10a", "2:30p"
 const shortTime = (idx) => {                             // 0 → "9", 1 → "9:30", 6 → "12"
-  const m = OPEN_MIN + idx * 30, h = Math.floor(m / 60), h12 = h > 12 ? h - 12 : h;
+  const m = window.slotMinutes(idx), h = Math.floor(m / 60), h12 = h % 12 || 12;
   return m % 60 ? `${h12}:30` : `${h12}`;
 };
 
@@ -62,7 +61,10 @@ function syncMode() {
 function step(dir) {
   if (mode === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
   else if (mode === 'week') cursor = addDays(cursor, 7 * dir);
-  else { cursor = addDays(cursor, dir); if (cursor.getDay() === 0) cursor = addDays(cursor, dir); }  // skip Sundays
+  else {                                                  // skip closed days
+    cursor = addDays(cursor, dir);
+    for (let i = 0; i < 6 && window.isClosedDay(cursor); i++) cursor = addDays(cursor, dir);
+  }
   renderCalendar();
 }
 
@@ -98,7 +100,7 @@ function renderMonth() {
     const k = keyOf(d), list = days[k] || [];
     const pend = list.filter((a) => a.status === 'pending').length;
     const MAX = 3;
-    cells.push(`<div class="mcell${d.getMonth() !== mo ? ' out' : ''}${k === today ? ' today' : ''}${d.getDay() === 0 ? ' closed' : ''}">
+    cells.push(`<div class="mcell${d.getMonth() !== mo ? ' out' : ''}${k === today ? ' today' : ''}${window.isClosedDay(d) ? ' closed' : ''}">
       <button type="button" class="flex items-center justify-between w-full" data-goto="${k}" aria-label="${esc(d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}: ${list.length} appointment${list.length === 1 ? '' : 's'}${pend ? `, ${pend} pending` : ''}">
         <span class="dn">${d.getDate()}</span>
         ${list.length ? `<span class="text-[10px] font-bold text-tertiary/70 pr-1">${list.length}</span>` : ''}
@@ -137,13 +139,13 @@ function layout(list) {
 
 function renderTimeline(week) {
   const H = week ? 46 : 56;                                // px per 30 minutes
-  const rows = ROWS();
   const today = keyOf(new Date()), days = byDay();
   let dates;
   if (week) {
-    const mon = addDays(cursor, -((cursor.getDay() + 6) % 7));   // weeks start Monday (closed Sundays)
-    dates = Array.from({ length: 6 }, (_, i) => addDays(mon, i));
-    const a = dates[0], b = dates[5];
+    // Weeks start Monday; Sunday is shown only when the studio opens on Sundays.
+    const mon = addDays(cursor, -((cursor.getDay() + 6) % 7));
+    dates = Array.from({ length: window.isClosedDay(0) ? 6 : 7 }, (_, i) => addDays(mon, i));
+    const a = dates[0], b = dates[dates.length - 1];
     $('cal-title').textContent = a.getMonth() === b.getMonth()
       ? `${a.toLocaleDateString('en-US', { month: 'short' })} ${a.getDate()} – ${b.getDate()}, ${b.getFullYear()}`
       : `${a.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${b.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${b.getFullYear()}`;
@@ -154,8 +156,16 @@ function renderTimeline(week) {
       : { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   }
 
-  const times = Array.from({ length: rows }, (_, i) => i % 2 ? '' :
-    `<span style="top:${i * H}px">${shortTime(i)} ${OPEN_MIN + i * 30 < 720 ? 'AM' : 'PM'}</span>`).join('');
+  // Rows: earliest opening to latest closing this week, stretched to fit any
+  // booking made outside those hours (e.g. before the hours changed).
+  let { first, end } = window.weekSlotRange();
+  dates.forEach((d) => (days[keyOf(d)] || []).forEach((a) => {
+    first = Math.min(first, a.startIdx); end = Math.max(end, a.startIdx + (a.slotCount || 1));
+  }));
+  if (first % 2) first--;                                  // start the grid on the hour
+  const rows = end - first, y = (idx) => (idx - first) * H;
+  const times = Array.from({ length: rows }, (_, r) => (first + r) % 2 ? '' :
+    `<span style="top:${r * H}px">${shortTime(first + r)} ${window.slotMinutes(first + r) < 720 ? 'AM' : 'PM'}</span>`).join('');
   const heads = dates.map((d) => {
     const k = keyOf(d), list = days[k] || [];
     const pend = list.filter((a) => a.status === 'pending').length;
@@ -171,12 +181,12 @@ function renderTimeline(week) {
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   const cols = dates.map((d) => {
     const k = keyOf(d);
-    if (d.getDay() === 0) return `<div class="tl-col" style="height:${rows * H}px"><div class="tl-closed">Closed</div></div>`;
-    const slots = Array.from({ length: rows - 1 }, (_, i) =>
-      `<button type="button" class="tl-slot${i % 2 ? '' : ' hr'}" style="top:${i * H}px;height:${H}px" data-day="${k}" data-slot="${i}" aria-label="Add appointment ${esc(SLOTS()[i])}, ${esc(d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}"></button>`).join('');
+    if (window.isClosedDay(d) && !(days[k] || []).length) return `<div class="tl-col" style="height:${rows * H}px"><div class="tl-closed">Closed</div></div>`;
+    const slots = window.daySlots(d).map((i) =>
+      `<button type="button" class="tl-slot${i % 2 ? '' : ' hr'}" style="top:${y(i)}px;height:${H}px" data-day="${k}" data-slot="${i}" aria-label="Add appointment ${esc(window.slotLabel(i))}, ${esc(d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}"></button>`).join('');
     const evs = layout(days[k] || []).map(({ a, lane, lanes }) => {
-      const n = Math.max(1, Math.min(a.slotCount || 1, rows - a.startIdx));
-      const top = a.startIdx * H + 2, h = n * H - 4;
+      const n = Math.max(1, Math.min(a.slotCount || 1, end - a.startIdx));
+      const top = y(a.startIdx) + 2, h = n * H - 4;
       const w = 100 / lanes;
       const svcs = (a.services || []).map((s) => s.name).join(', ');
       const roomy = h >= 2 * H - 4;
@@ -189,12 +199,13 @@ function renderTimeline(week) {
         ${!week && roomy && a.notes ? `<span class="sv block italic">“${esc(a.notes)}”</span>` : ''}
       </button>`;
     }).join('');
-    const nowLine = k === today && nowMin >= OPEN_MIN && nowMin <= OPEN_MIN + rows * 30
-      ? `<div class="tl-now" style="top:${(nowMin - OPEN_MIN) / 30 * H}px" aria-hidden="true"></div>` : '';
+    const top0 = window.slotMinutes(first);
+    const nowLine = k === today && nowMin >= top0 && nowMin <= top0 + rows * 30
+      ? `<div class="tl-now" style="top:${(nowMin - top0) / 30 * H}px" aria-hidden="true"></div>` : '';
     return `<div class="tl-col" style="height:${rows * H}px">${slots}${evs}${nowLine}</div>`;
   }).join('');
 
-  const tpl = week ? `3.75rem repeat(6, minmax(7.5rem, 1fr))` : `3.75rem minmax(0, 1fr)`;
+  const tpl = week ? `3.75rem repeat(${dates.length}, minmax(7.5rem, 1fr))` : `3.75rem minmax(0, 1fr)`;
   $('appt-cal').innerHTML = `<div class="tl-wrap"><div class="tl" style="grid-template-columns:${tpl}">
     <div class="tl-head" aria-hidden="true"></div>${heads}
     <div class="tl-times" style="height:${rows * H}px">${times}</div>${cols}

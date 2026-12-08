@@ -30,22 +30,94 @@ window.DEFAULT_BOOKING = {
   capacity: 1,             // customers that can be booked at the same time
 };
 
-// Booking calendar: 30-minute slots from 9:00 AM; the last start is 6:00 PM
-// and the studio closes at 6:30 PM. Slot index 0 = 9:00 AM.
+// ---------------------------------------------------------------------
+// STORE HOURS
+// One source of truth for the hours shown on the website, the booking time
+// slots and the admin calendar. Edited in admin.html → Settings → Store hours
+// and saved in Firestore at settings/hours as
+//   { days: [ {closed:true} | {open:'11:00', close:'19:00'} ...7, Sunday first ] }
+// These defaults (from the salon's Google Maps listing, Dec 2026) are used
+// until that doc exists or when Firebase can't be reached.
+// ---------------------------------------------------------------------
+window.DEFAULT_HOURS = {
+  days: [
+    { closed: true },                       // Sunday
+    { open: '11:00', close: '19:00' },      // Monday
+    { open: '11:00', close: '19:00' },      // Tuesday
+    { open: '11:00', close: '19:00' },      // Wednesday
+    { open: '11:00', close: '19:00' },      // Thursday
+    { open: '11:00', close: '19:00' },      // Friday
+    { open: '11:00', close: '19:00' },      // Saturday
+  ],
+};
+window.WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// Booking calendar: 30-minute slots. Slot index 0 is always 9:00 AM (bookings
+// already saved use that numbering), so earlier times have negative indexes.
+// A booking must start at or after opening and end by closing.
 window.SLOT_MINUTES = 30;
-window.SLOT_LABELS = (() => {
-  const s = [];
-  for (let h = 9; h < 19; h++) [0, 30].forEach((m) => {
-    if (h === 18 && m === 30) return;
-    const h12 = h > 12 ? h - 12 : h;
-    s.push(h12 + ':' + (m === 0 ? '00' : '30') + ' ' + (h >= 12 ? 'PM' : 'AM'));
+window.SLOT_ORIGIN = 9 * 60;
+const hoursToMin_ = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return m ? +m[1] * 60 + +m[2] : NaN; };
+const fmtMin_ = (mins) => {
+  const h = Math.floor(mins / 60) % 24, m = mins % 60, h12 = h % 12 || 12;
+  return h12 + ':' + String(m).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM');
+};
+window.fmtMinutes = fmtMin_;
+/** Cleans a saved hours doc; anything missing or broken falls back to closed. */
+window.normalizeHours = (h) => {
+  const src = h && Array.isArray(h.days) && h.days.length === 7 ? h.days : window.DEFAULT_HOURS.days;
+  return {
+    days: src.map((d) => {
+      const o = hoursToMin_(d && d.open), c = hoursToMin_(d && d.close);
+      return !d || d.closed || !(o >= 0) || !(c > o) || c > 24 * 60 ? { closed: true } : { open: d.open, close: d.close };
+    }),
+  };
+};
+window.HOURS = window.normalizeHours(window.DEFAULT_HOURS);
+/** Replace the hours (e.g. once loaded from Firebase) and tell the page. */
+window.applyHours = (h) => {
+  window.HOURS = window.normalizeHours(h);
+  window.dispatchEvent(new Event('hours-change'));
+};
+/** {closed, open, close} in minutes after midnight for a Date or weekday number (0 = Sunday). */
+window.dayHours = (d) => {
+  const x = window.HOURS.days[typeof d === 'number' ? d : d.getDay()];
+  return x.closed ? { closed: true } : { closed: false, open: hoursToMin_(x.open), close: hoursToMin_(x.close) };
+};
+window.isClosedDay = (d) => window.dayHours(d).closed;
+/** Bookable slot indexes for a day: first start .. end (exclusive, = closing). */
+window.daySlotRange = (d) => {
+  const h = window.dayHours(d);
+  if (h.closed) return { first: 0, end: 0 };
+  return { first: Math.ceil((h.open - window.SLOT_ORIGIN) / 30), end: Math.floor((h.close - window.SLOT_ORIGIN) / 30) };
+};
+/** Every start index of a day (a booking starting there still needs to end by closing). */
+window.daySlots = (d) => { const r = window.daySlotRange(d), a = []; for (let i = r.first; i < r.end; i++) a.push(i); return a; };
+/** Earliest opening / latest closing across the week, as slot indexes (for calendars). */
+window.weekSlotRange = () => {
+  let first = Infinity, end = -Infinity;
+  for (let w = 0; w < 7; w++) { if (window.isClosedDay(w)) continue; const r = window.daySlotRange(w); first = Math.min(first, r.first); end = Math.max(end, r.end); }
+  return first === Infinity ? { first: 0, end: 20 } : { first, end };
+};
+window.slotMinutes = (idx) => window.SLOT_ORIGIN + idx * 30;
+/** "11:30 AM" for a slot index. */
+window.slotLabel = (idx) => fmtMin_(window.slotMinutes(idx));
+/** Label for the end of a booking: index of the first slot after it. */
+window.slotEndLabel = (endIdx) => fmtMin_(window.slotMinutes(endIdx));
+/** Hours grouped for display: [{ days: 'Mon – Sat', time: '11:00 AM – 7:00 PM' }, { days: 'Sunday', time: 'Closed' }]. */
+window.hoursSummary = () => {
+  const order = [1, 2, 3, 4, 5, 6, 0];          // Monday first
+  const text = (w) => { const h = window.dayHours(w); return h.closed ? 'Closed' : fmtMin_(h.open) + ' – ' + fmtMin_(h.close); };
+  const short = (w) => window.WEEKDAYS[w].slice(0, 3);
+  const out = [];
+  order.forEach((w) => {
+    const t = text(w), last = out[out.length - 1];
+    if (last && last.time === t) last.to = w; else out.push({ from: w, to: w, time: t });
   });
-  return s;
-})();
-/** Label for the end of a booking: index of the first slot after it (19 = 6:30 PM). */
-window.slotEndLabel = (endIdx) => {
-  const mins = 9 * 60 + endIdx * 30, h = Math.floor(mins / 60), m = mins % 60;
-  return (h > 12 ? h - 12 : h) + ':' + String(m).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM');
+  return out.map((g) => ({
+    days: g.from === g.to ? window.WEEKDAYS[g.from] : order.indexOf(g.to) - order.indexOf(g.from) === 1 ? short(g.from) + ' & ' + short(g.to) : short(g.from) + ' – ' + short(g.to),
+    time: g.time,
+  }));
 };
 /** Number of 30-min slots needed for a total duration in minutes (min 1). */
 window.slotsFor = (minutes) => Math.max(1, Math.ceil((Number(minutes) || 0) / 30));

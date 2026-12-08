@@ -88,6 +88,7 @@ let members = [];
 let services = [];
 let rules = { ...window.DEFAULT_REWARDS };
 let booking = { ...window.DEFAULT_BOOKING };
+let hoursSaved = false;        // settings/hours exists (else the website uses DEFAULT_HOURS)
 let appointments = [];
 let apptFilter = 'pending';
 let selectedId = null;
@@ -227,6 +228,14 @@ function startListeners() {
   unsubs.push(onSnapshot(doc(db, 'settings', 'booking'), (snap) => {
     booking = { ...window.DEFAULT_BOOKING, ...(snap.exists() ? snap.data() : {}) };
     $('set-capacity').value = booking.capacity;
+  }, onErr));
+  // Store hours: shown on the website and used for booking times (public doc).
+  unsubs.push(onSnapshot(doc(db, 'settings', 'hours'), (snap) => {
+    hoursSaved = snap.exists();
+    window.applyHours(snap.exists() ? snap.data() : window.DEFAULT_HOURS);
+    fillHours();
+    renderCalendar();
+    if ($('new-appt-dialog').open) renderNaTimes();
   }, onErr));
   // Admin-only doc (not under /settings, which is public) read by the email script.
   if (can.settings) unsubs.push(onSnapshot(doc(db, 'private', 'notifications'), (snap) => {
@@ -537,30 +546,35 @@ async function loadNaDay(keepIdx) {
   naCapacity = Math.max(1, Number(booking.capacity) || 1);
   renderNaTimes(keepIdx);
 }
+const naDay = () => ($('na-date').value ? new Date($('na-date').value + 'T00:00') : null);
 function naFits(i) {
-  const n = window.slotsFor(naMinutes() || 30);
-  if (i + n > window.SLOT_LABELS.length) return 'runs past closing';
+  const n = window.slotsFor(naMinutes() || 30), d = naDay();
+  if (!d) return 'pick a date';
+  const r = window.daySlotRange(d);
+  if (i < r.first || i + n > r.end) return 'runs past closing';
   for (let j = i; j < i + n; j++) if ((naOcc[j] || 0) >= naCapacity) return 'full';
   return '';
 }
 function renderNaTimes(keepIdx, loading) {
   const sel = $('na-time'), prev = keepIdx ?? (sel.value === '' ? null : Number(sel.value));
-  const d = $('na-date').value ? new Date($('na-date').value + 'T00:00') : null;
+  const d = naDay();
   if (loading) { sel.innerHTML = '<option value="">Checking…</option>'; sel.disabled = true; $('na-avail').textContent = ''; return; }
   sel.disabled = false;
-  if (d && d.getDay() === 0) { $('na-avail').innerHTML = '<span class="text-error">The studio is closed on Sundays.</span>'; }
+  const closed = d && window.isClosedDay(d);
+  if (closed) $('na-avail').innerHTML = `<span class="text-error">The studio is closed on ${window.WEEKDAYS[d.getDay()]}s (see Settings → Store hours).</span>`;
   let firstOk = null;
-  sel.innerHTML = window.SLOT_LABELS.map((t, i) => {
-    const why = naFits(i);
+  const idxs = d ? window.daySlots(d) : [];
+  sel.innerHTML = idxs.length ? idxs.map((i) => {
+    const why = naFits(i), t = window.slotLabel(i);
     if (!why && firstOk === null) firstOk = i;
     return `<option value="${i}"${why ? ' disabled' : ''}>${t}${why ? ` (${why})` : ''}</option>`;
-  }).join('');
+  }).join('') : '<option value="">Closed</option>';
   const pick = prev !== null && !naFits(prev) ? prev : firstOk;
   if (pick !== null) sel.value = String(pick); else sel.value = '';
-  if (!(d && d.getDay() === 0)) {
-    const free = window.SLOT_LABELS.filter((_, i) => !naFits(i)).length;
+  if (!closed) {
+    const free = idxs.filter((i) => !naFits(i)).length;
     $('na-avail').textContent = pick === null ? 'No times left on this day for these services.'
-      : prev !== null && prev !== pick ? `${window.SLOT_LABELS[prev]} is taken for this length — picked the next free time.`
+      : prev !== null && prev !== pick ? `${window.slotLabel(prev)} is taken for this length — picked the next free time.`
       : `${free} start time${free === 1 ? '' : 's'} available.`;
   }
 }
@@ -591,7 +605,7 @@ $('new-appt-form').addEventListener('submit', async (e) => {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('na-email').focus(); return err('That email address doesn’t look right.'); }
   if (!naSel.length) return err('Pick at least one service.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { $('na-date').focus(); return err('Pick a date.'); }
-  if (!(idx >= 0) || naFits(idx)) { $('na-time').focus(); return err('Pick an available start time.'); }
+  if (!Number.isInteger(idx) || naFits(idx)) { $('na-time').focus(); return err('Pick an available start time.'); }
   const chosen = naSel.map((id) => services.find((s) => s.id === id)).filter(Boolean);
   const minutes = naMinutes(), slotCount = window.slotsFor(minutes);
   const sendEmail = !!email && $('na-notify').checked;
@@ -613,14 +627,14 @@ $('new-appt-form').addEventListener('submit', async (e) => {
       name, phone, email: email || null, notes: $('na-notes').value.trim(),
       services: chosen.map((s) => ({ id: s.id, name: s.name, price: Number(s.price) || 0, duration: Number(s.duration) || 30 })),
       total: naTotal(), duration: minutes, date, startIdx: idx, slotCount,
-      timeLabel: window.SLOT_LABELS[idx] + ' – ' + window.slotEndLabel(idx + slotCount),
+      timeLabel: window.slotLabel(idx) + ' – ' + window.slotEndLabel(idx + slotCount),
       slotIds: slotIds.map((x) => x.id), status: 'accepted', source: 'staff',
       createdAt: serverTimestamp(), decidedAt: serverTimestamp(), createdBy: auth.currentUser?.email || null,
     });
     slotIds.forEach((x) => b.set(doc(db, 'slots', x.id), { date, idx: x.idx, seat: x.seat, appt: ref.id }));
     await b.commit();
     $('new-appt-dialog').close();
-    let msg = `Booked ${name} · ${longDate(date).replace(/, \d{4}$/, '')}, ${window.SLOT_LABELS[idx]}.`;
+    let msg = `Booked ${name} · ${longDate(date).replace(/, \d{4}$/, '')}, ${window.slotLabel(idx)}.`;
     if (sendEmail) {
       const r = await window.sendBookingEmail('status', ref.id);
       msg += r === 'sent' ? ' Confirmation emailed.' : ' The confirmation email couldn’t be sent.';
@@ -1130,9 +1144,10 @@ $('seed-btn').addEventListener('click', async (e) => {
       counters[s.cat] = (counters[s.cat] ?? -1) + 1;
       b.set(doc(db, 'services', s.id), { name: s.name, cat: s.cat, price: s.price, duration: s.duration, order: base + counters[s.cat], active: true });
     });
-    const [rs, bs] = await Promise.all([getDoc(doc(db, 'settings', 'rewards')), getDoc(doc(db, 'settings', 'booking'))]);
+    const [rs, bs, hs] = await Promise.all(['rewards', 'booking', 'hours'].map((id) => getDoc(doc(db, 'settings', id))));
     if (!rs.exists()) b.set(doc(db, 'settings', 'rewards'), { ...window.DEFAULT_REWARDS });
     if (!bs.exists()) b.set(doc(db, 'settings', 'booking'), { ...window.DEFAULT_BOOKING });
+    if (!hs.exists() && can.settings) b.set(doc(db, 'settings', 'hours'), { ...window.normalizeHours(window.DEFAULT_HOURS), updatedAt: serverTimestamp() });
     await b.commit();
     toast('Default services loaded.');
   });
@@ -1175,6 +1190,61 @@ $('booking-form').addEventListener('submit', async (e) => {
   await busy(e.submitter || $('booking-form').querySelector('button'), async () => {
     await setDoc(doc(db, 'settings', 'booking'), { capacity });
     toast(`Saved — up to ${capacity} customer${capacity > 1 ? 's' : ''} at the same time.`);
+  });
+});
+
+// ---------- Store hours ----------
+// One row per weekday (Monday first). Saved to settings/hours, which the
+// website reads for its "Hours" section and its booking times.
+const HOUR_ORDER = [1, 2, 3, 4, 5, 6, 0];
+let hoursDirty = false;
+function fillHours(force) {
+  if (hoursDirty && !force) return;          // don't wipe what someone is typing
+  $('hours-rows').innerHTML = HOUR_ORDER.map((w) => {
+    const d = window.HOURS.days[w], open = !d.closed;
+    return `<div class="hours-row" data-wd="${w}">
+      <label class="hours-day"><input type="checkbox" class="hours-open" ${open ? 'checked' : ''} aria-label="Open on ${window.WEEKDAYS[w]}"/><span>${window.WEEKDAYS[w]}</span></label>
+      <input type="time" class="e-input hours-from" step="1800" value="${open ? d.open.padStart(5, '0') : '11:00'}" aria-label="${window.WEEKDAYS[w]} opens" ${open ? '' : 'disabled'}/>
+      <span class="text-tertiary text-sm">to</span>
+      <input type="time" class="e-input hours-to" step="1800" value="${open ? d.close.padStart(5, '0') : '19:00'}" aria-label="${window.WEEKDAYS[w]} closes" ${open ? '' : 'disabled'}/>
+      <span class="hours-closed text-tertiary text-sm italic" ${open ? 'hidden' : ''}>Closed</span>
+    </div>`;
+  }).join('');
+  $('hours-summary').textContent = (hoursSaved ? 'On the website now: ' : 'Not saved yet. The website shows these default hours: ')
+    + window.hoursSummary().map((g) => `${g.days} ${g.time}`).join(' · ');
+}
+$('hours-rows').addEventListener('input', () => { hoursDirty = true; });
+$('hours-rows').addEventListener('change', (e) => {
+  hoursDirty = true;
+  const row = e.target.closest('.hours-row');
+  if (row && e.target.classList.contains('hours-open')) {
+    const on = e.target.checked;
+    row.querySelectorAll('input[type=time]').forEach((x) => { x.disabled = !on; });
+    row.querySelector('.hours-closed').hidden = on;
+  }
+});
+$('hours-reset').addEventListener('click', () => {
+  hoursDirty = false; fillHours(true);
+});
+$('hours-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const days = Array(7);
+  const toMin = (v) => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+  for (const row of $('hours-rows').querySelectorAll('.hours-row')) {
+    const w = Number(row.dataset.wd), name = window.WEEKDAYS[w];
+    if (!row.querySelector('.hours-open').checked) { days[w] = { closed: true }; continue; }
+    const open = row.querySelector('.hours-from').value, close = row.querySelector('.hours-to').value;
+    if (!/^\d{2}:\d{2}$/.test(open) || !/^\d{2}:\d{2}$/.test(close)) return toast(`Enter opening and closing times for ${name}.`, true);
+    if (toMin(open) % 30 || toMin(close) % 30) return toast(`${name}: use times on the hour or half hour (bookings are in 30-minute steps).`, true);
+    if (toMin(close) - toMin(open) < 30) return toast(`${name}: closing must be at least 30 minutes after opening.`, true);
+    days[w] = { open, close };
+  }
+  if (days.every((d) => d.closed)) return toast('Open at least one day, or customers can’t book.', true);
+  await busy(e.submitter || $('hours-form').querySelector('button[type=submit]'), async () => {
+    await setDoc(doc(db, 'settings', 'hours'), { days, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || null });
+    hoursDirty = false;
+    fillHours(true);
+    toast('Store hours saved. The website and booking times use them now.');
   });
 });
 
