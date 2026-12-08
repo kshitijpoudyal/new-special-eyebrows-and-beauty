@@ -36,14 +36,22 @@ function slugify(s) {
 }
 
 let toastTimer;
+// Success messages fade after a few seconds (paused while hovered); errors stay
+// until dismissed, since they often tell the owner to follow up by phone.
+const TOAST_BASE = 'fixed bottom-6 left-1/2 z-[100] flex items-center gap-2 pl-5 pr-2 py-2 rounded-[1.75rem] text-sm font-semibold ambient-bloom pointer-events-none ';
+function hideToast() { clearTimeout(toastTimer); $('toast').classList.remove('show'); }
+function armToast() { clearTimeout(toastTimer); if (!$('toast').dataset.sticky) toastTimer = setTimeout(hideToast, 4000); }
 function toast(msg, isError = false) {
   const t = $('toast');
-  t.textContent = msg;
-  t.className = 'fixed bottom-6 left-1/2 z-[100] px-5 py-3 rounded-full text-sm font-semibold ambient-bloom pointer-events-none show ' +
-    (isError ? 'bg-error-container text-on-error-container' : 'bg-tertiary text-on-tertiary');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  $('toast-msg').textContent = msg;
+  t.className = TOAST_BASE + 'show ' + (isError ? 'bg-error-container text-on-error-container' : 'bg-tertiary text-on-tertiary');
+  t.setAttribute('role', isError ? 'alert' : 'status');
+  if (isError) t.dataset.sticky = '1'; else delete t.dataset.sticky;
+  armToast();
 }
+$('toast-close').addEventListener('click', hideToast);
+$('toast').addEventListener('mouseenter', () => clearTimeout(toastTimer));
+$('toast').addEventListener('mouseleave', () => { if ($('toast').classList.contains('show')) armToast(); });
 function errMsg(e) {
   if (e?.code === 'permission-denied') return 'Permission denied — is this account listed as an admin in firestore.rules?';
   return e?.message || String(e);

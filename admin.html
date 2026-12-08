@@ -99,8 +99,10 @@ tailwind.config = {
   dialog { border:none; padding:0; background:transparent; max-width:min(32rem, calc(100vw - 2rem)); width:100%; }
   dialog::backdrop { background:rgba(27,28,27,.3); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
 
-  #toast { transition:opacity .25s, transform .25s; }
-  #toast.show { opacity:1; transform:translate(-50%,0); }
+  #toast { transition:opacity .25s, transform .25s; max-width:calc(100vw - 2rem); width:max-content; }
+  #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+  #toast-close { opacity:.75; transition:opacity .2s, background .2s; }
+  #toast-close:hover, #toast-close:focus-visible { opacity:1; background:rgba(255,255,255,.18); }
 </style>
 </head>
 <body class="bg-surface min-h-screen selection:bg-primary-fixed selection:text-on-primary-fixed-variant">
@@ -386,7 +388,10 @@ tailwind.config = {
 </dialog>
 
 <!-- ===== TOAST ===== -->
-<div id="toast" class="fixed bottom-6 left-1/2 z-[100] px-5 py-3 rounded-full text-sm font-semibold ambient-bloom opacity-0 pointer-events-none" style="transform:translate(-50%,12px)" role="status" aria-live="polite"></div>
+<div id="toast" class="fixed bottom-6 left-1/2 z-[100] flex items-center gap-2 pl-5 pr-2 py-2 rounded-[1.75rem] text-sm font-semibold ambient-bloom opacity-0 pointer-events-none" style="transform:translate(-50%,12px)" role="status" aria-live="polite">
+  <span id="toast-msg" class="py-1"></span>
+  <button type="button" id="toast-close" class="w-8 h-8 shrink-0 flex items-center justify-center rounded-full" aria-label="Dismiss"><span class="material-symbols-outlined" style="font-size:18px">close</span></button>
+</div>
 
 <script src="js/services-data.js"></script>
 <script src="js/email-config.js"></script>
