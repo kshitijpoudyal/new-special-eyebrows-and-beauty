@@ -48,14 +48,22 @@ function slugify(s) {
 }
 
 let toastTimer;
+// Success messages fade after a few seconds (paused while hovered); errors stay
+// until dismissed, since they often tell the owner to follow up by phone.
+const TOAST_BASE = 'fixed bottom-6 left-1/2 z-[100] flex items-center gap-2 pl-5 pr-2 py-2 rounded-[1.75rem] text-sm font-semibold ambient-bloom pointer-events-none ';
+function hideToast() { clearTimeout(toastTimer); $('toast').classList.remove('show'); }
+function armToast() { clearTimeout(toastTimer); if (!$('toast').dataset.sticky) toastTimer = setTimeout(hideToast, 4000); }
 function toast(msg, isError = false) {
   const t = $('toast');
-  t.textContent = msg;
-  t.className = 'fixed bottom-6 left-1/2 z-[100] px-5 py-3 rounded-full text-sm font-semibold ambient-bloom pointer-events-none show ' +
-    (isError ? 'bg-error-container text-on-error-container' : 'bg-tertiary text-on-tertiary');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  $('toast-msg').textContent = msg;
+  t.className = TOAST_BASE + 'show ' + (isError ? 'bg-error-container text-on-error-container' : 'bg-tertiary text-on-tertiary');
+  t.setAttribute('role', isError ? 'alert' : 'status');
+  if (isError) t.dataset.sticky = '1'; else delete t.dataset.sticky;
+  armToast();
 }
+$('toast-close').addEventListener('click', hideToast);
+$('toast').addEventListener('mouseenter', () => clearTimeout(toastTimer));
+$('toast').addEventListener('mouseleave', () => { if ($('toast').classList.contains('show')) armToast(); });
 function errMsg(e) {
   if (e?.code === 'permission-denied') return 'Permission denied — is this account listed as an admin in firestore.rules?';
   return e?.message || String(e);
@@ -282,12 +290,22 @@ function apptCard(a) {
     </div>
     ${a.notes ? `<p class="mt-3 text-sm text-tertiary italic bg-surface-container-low rounded-xl px-3 py-2">“${esc(a.notes)}”</p>` : ''}
     ${a.reason ? `<p class="mt-3 text-xs text-tertiary">Reason: ${esc(a.reason)}</p>` : ''}
-    ${a.status === 'pending' ? `<div class="mt-5 flex gap-3 justify-end">
-        <button class="btn btn-soft" data-appt-act="reject">Decline</button>
-        <button class="btn btn-primary" data-appt-act="accept"><span class="material-symbols-outlined" style="font-size:18px">check</span>Accept</button>
+    ${a.status === 'pending' ? `<div class="mt-5 flex flex-wrap gap-3 items-center justify-end">
+        ${notifyOption(a)}
+        <span class="flex gap-3">
+          <button class="btn btn-soft" data-appt-act="reject">Decline</button>
+          <button class="btn btn-primary" data-appt-act="accept"><span class="material-symbols-outlined" style="font-size:18px">check</span>Accept</button>
+        </span>
       </div>` : ''}
-    ${a.status === 'accepted' && a.date >= todayKey() ? `<div class="mt-5 flex justify-end"><button class="btn-text btn-danger" data-appt-act="cancel">Cancel appointment</button></div>` : ''}
+    ${a.status === 'accepted' && a.date >= todayKey() ? `<div class="mt-5 flex flex-wrap gap-3 items-center justify-end">${notifyOption(a)}<button class="btn-text btn-danger" data-appt-act="cancel">Cancel appointment</button></div>` : ''}
   </div>`;
+}
+
+// "Email customer" toggle next to Accept / Decline / Cancel (on by default).
+function notifyOption(a) {
+  if (!a.email) return `<span class="notify-none mr-auto"><span class="material-symbols-outlined" style="font-size:15px">mail_off</span>No email on file</span>`;
+  return `<label class="notify-opt mr-auto" title="Send ${esc(a.email)} an email about your decision">
+    <input type="checkbox" data-notify checked/> Email customer</label>`;
 }
 
 $('appt-list').addEventListener('click', async (e) => {
@@ -296,16 +314,18 @@ $('appt-list').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-appt-act]'); if (!btn) return;
   const a = appointments.find((x) => x.id === btn.closest('[data-appt]').dataset.appt); if (!a) return;
   const act = btn.dataset.apptAct;
+  const sendEmail = !!a.email && !!btn.closest('[data-appt]').querySelector('[data-notify]')?.checked;
   let reason = '';
   if (act === 'reject' || act === 'cancel') {
     const decline = act === 'reject';
     const r = await confirmDialog({
       title: decline ? 'Decline appointment?' : 'Cancel appointment?',
-      message: `${a.name} · ${longDate(a.date)}, ${a.timeLabel}`,
+      message: `${a.name} · ${longDate(a.date)}, ${a.timeLabel}\n` +
+        (sendEmail ? `${a.name} will be emailed at ${a.email}.` : `No email will be sent to ${a.name}.`),
       confirmText: decline ? 'Decline' : 'Cancel appointment',
       cancelText: 'Keep it',
       danger: true,
-      fields: [{ name: 'reason', label: 'Reason for the customer', type: 'textarea', optional: true, placeholder: 'e.g. Fully booked that afternoon' }],
+      fields: [{ name: 'reason', label: sendEmail ? 'Reason (included in the email)' : 'Reason (internal note)', type: 'textarea', optional: true, placeholder: 'e.g. Fully booked that afternoon' }],
     });
     if (!r) return;
     reason = r.reason.trim();
@@ -317,8 +337,9 @@ $('appt-list').addEventListener('click', async (e) => {
     // Declined/cancelled bookings free up their time on the website.
     if (status !== 'accepted') (a.slotIds || []).forEach((id) => b.delete(doc(db, 'slots', id)));
     await b.commit();
-    const sent = await notifyCustomer(a);
     const what = { accepted: 'Accepted', rejected: 'Declined', cancelled: 'Cancelled' }[status];
+    if (!sendEmail) { toast(a.email ? `${what} — no email sent.` : `${what}. No email on file — call or text ${a.name}.`); return; }
+    const sent = await notifyCustomer(a);
     toast(sent === 'sent' ? `${what} — customer emailed.`
       : sent === 'failed' ? `${what}, but the email failed — please call or text ${a.name}.`
       : `${what}. ${a.email ? 'Email isn’t set up' : 'No email on file'} — call or text ${a.name}.`, sent === 'failed');
