@@ -10,6 +10,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { initAnalytics, showAnalytics, resetAnalytics } from './admin-analytics.js';
 import { confirmDialog } from './confirm-dialog.js';
+import { initCalendar, showCalendar, renderCalendar } from './admin-calendar.js';
 import { deviceInfo, deviceExtras, ipInfo, uaSummary, placeOf } from './client-info.js';
 
 const $ = (id) => document.getElementById(id);
@@ -141,6 +142,13 @@ $('forgot-btn').addEventListener('click', async () => {
   catch (err) { toast(errMsg(err), true); logLogin('reset', email, false, err.code || err.message); }
 });
 $('signout-btn').addEventListener('click', () => signOut(auth));
+$('pass-toggle').addEventListener('click', () => {
+  const show = $('login-pass').type === 'password';
+  $('login-pass').type = show ? 'text' : 'password';
+  $('pass-toggle').setAttribute('aria-pressed', String(show));
+  $('pass-toggle').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  $('pass-toggle').querySelector('span').textContent = show ? 'visibility_off' : 'visibility';
+});
 
 function stopData() {
   unsubs.forEach((u) => u()); unsubs = [];
@@ -234,7 +242,7 @@ function startListeners() {
 function showTab(name, fromAccess) {
   if (name !== 'none' && (name === 'team' ? !isSuper : !can[name])) return;
   if (!fromAccess || name !== 'none') currentTab = name;
-  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.tab === name));
+  document.querySelectorAll('.tab').forEach((x) => { x.classList.toggle('on', x.dataset.tab === name); x.setAttribute('aria-selected', String(x.dataset.tab === name)); });
   ['appointments', 'rewards', 'services', 'analytics', 'settings', 'team', 'none'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
   if (name === 'analytics') showAnalytics();
 }
@@ -263,24 +271,95 @@ const STATUS_LABEL = { pending: 'Pending', accepted: 'Accepted', rejected: 'Decl
 $('appt-filters').addEventListener('click', (e) => {
   const b = e.target.closest('[data-filter]'); if (!b) return;
   apptFilter = b.dataset.filter;
-  document.querySelectorAll('#appt-filters [data-filter]').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('#appt-filters [data-filter]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
   renderAppointments();
 });
+$('appt-search').addEventListener('input', () => renderAppointments());
+
+// List ↔ Calendar
+let apptView = (() => { try { return localStorage.getItem('nsb-appt-view') || 'list'; } catch (_) { return 'list'; } })();
+function setApptView(v) {
+  apptView = v;
+  try { localStorage.setItem('nsb-appt-view', v); } catch (_) {}
+  document.querySelectorAll('#appt-view [data-view]').forEach((x) => { x.classList.toggle('on', x.dataset.view === v); x.setAttribute('aria-pressed', String(x.dataset.view === v)); });
+  $('appt-list-view').hidden = v !== 'list';
+  $('appt-cal-view').hidden = v !== 'calendar';
+  if (v === 'calendar') showCalendar();
+}
+$('appt-view').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) setApptView(b.dataset.view); });
+initCalendar({
+  appointments: () => appointments,
+  open: (id) => openApptDialog(id),
+  create: (date, idx) => openNewAppt({ date, idx }),
+});
+setApptView(apptView);
+
+// Stat cards jump to the matching list
+$('appt-stats').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-goto-filter]'); if (!b) return;
+  setApptView('list');
+  document.querySelector(`#appt-filters [data-filter="${b.dataset.gotoFilter}"]`).click();
+});
+
+const BASE_TITLE = document.title;
+const weekEndKey = () => { const d = new Date(); d.setDate(d.getDate() + 6); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function renderStats(pending) {
+  const today = todayKey(), wk = weekEndKey();
+  const live = (a) => a.status === 'accepted' || a.status === 'pending';
+  const todays = appointments.filter((a) => a.date === today && live(a));
+  const nowIdx = Math.floor(((new Date().getHours() * 60 + new Date().getMinutes()) - 540) / 30);
+  const next = todays.filter((a) => a.status === 'accepted' && a.startIdx >= nowIdx)[0];
+  const week = appointments.filter((a) => a.status === 'accepted' && a.date >= today && a.date <= wk);
+  const weekRev = week.reduce((t, a) => t + (Number(a.total) || 0), 0);
+  const oldest = pending.reduce((m, a) => (!m || (a.createdAt?.toMillis?.() ?? 0) < (m.createdAt?.toMillis?.() ?? 0) ? a : m), null);
+  $('appt-stats').innerHTML = `
+    <button type="button" class="stat" data-goto-filter="upcoming">
+      <p class="l"><span class="material-symbols-outlined" style="font-size:15px">today</span>Today</p>
+      <p class="v">${todays.length}</p>
+      <p class="s">${next ? `Next: ${esc(next.timeLabel.split(' – ')[0])} · ${esc(next.name.split(' ')[0])}` : todays.length ? 'No more today' : 'Nothing booked'}</p>
+    </button>
+    <button type="button" class="stat" data-goto-filter="pending" ${pending.length ? 'style="background:#fff3dc"' : ''}>
+      <p class="l"><span class="material-symbols-outlined" style="font-size:15px">hourglass_top</span>Waiting for you</p>
+      <p class="v">${pending.length}</p>
+      <p class="s">${oldest ? `Oldest ${ago(oldest.createdAt)}` : 'All caught up ✨'}</p>
+    </button>
+    <button type="button" class="stat" data-goto-filter="upcoming">
+      <p class="l"><span class="material-symbols-outlined" style="font-size:15px">date_range</span>Next 7 days</p>
+      <p class="v">${week.length}</p>
+      <p class="s">confirmed appointment${week.length === 1 ? '' : 's'}</p>
+    </button>
+    <div class="stat">
+      <p class="l"><span class="material-symbols-outlined" style="font-size:15px">payments</span>Expected · 7 days</p>
+      <p class="v">${money(weekRev)}</p>
+      <p class="s">from confirmed bookings</p>
+    </div>`;
+}
 
 function renderAppointments() {
   const today = todayKey();
   const pending = appointments.filter((a) => a.status === 'pending');
   $('pending-badge').textContent = pending.length;
   $('pending-badge').hidden = !pending.length;
+  document.title = (pending.length ? `(${pending.length}) ` : '') + BASE_TITLE;
+  const upcomingCount = appointments.filter((a) => a.status === 'accepted' && a.date >= today).length;
+  document.querySelector('[data-cnt="pending"]').textContent = pending.length || '';
+  document.querySelector('[data-cnt="upcoming"]').textContent = upcomingCount || '';
+  renderStats(pending);
+  renderCalendar();
+  refreshApptDialog();
+  const q = $('appt-search').value.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  const match = (a) => !q || (a.name || '').toLowerCase().includes(q) || (a.email || '').toLowerCase().includes(q)
+    || (qd.length >= 3 && String(a.phone || '').replace(/\D/g, '').includes(qd));
   const list = {
     pending: () => pending,
     upcoming: () => appointments.filter((a) => a.status === 'accepted' && a.date >= today),
     past: () => appointments.filter((a) => a.status === 'accepted' && a.date < today).reverse(),
     closed: () => appointments.filter((a) => a.status === 'rejected' || a.status === 'cancelled').reverse(),
-  }[apptFilter]();
+  }[apptFilter]().filter(match);
   const empty = { pending: 'No requests waiting — you’re all caught up.', upcoming: 'No upcoming accepted appointments.', past: 'No past appointments yet.', closed: 'No declined or cancelled appointments.' };
   if (!list.length) {
-    $('appt-list').innerHTML = `<div class="${card} text-center py-16"><span class="material-symbols-outlined text-primary/40" style="font-size:48px">event_available</span><p class="text-tertiary mt-4">${empty[apptFilter]}</p></div>`;
+    $('appt-list').innerHTML = `<div class="${card} text-center py-16"><span class="material-symbols-outlined text-primary/40" style="font-size:48px">${q ? 'search_off' : 'event_available'}</span><p class="text-tertiary mt-4">${q ? `No appointments match “${esc(q)}”.` : empty[apptFilter]}</p></div>`;
     return;
   }
   const groups = [];
@@ -306,7 +385,9 @@ function apptCard(a) {
     </div>
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
       <p class="font-semibold text-on-background">${esc(a.name)}</p>
-      ${member ? `<button class="appt-chip st-pending" data-member="${esc(member.id)}" title="Open rewards member"><span class="material-symbols-outlined" style="font-size:13px">loyalty</span>Rewards · ${member.points || 0} pts</button>` : ''}
+      ${member ? `<button class="appt-chip st-pending" data-member="${esc(member.id)}" title="Open rewards member"><span class="material-symbols-outlined" style="font-size:13px">loyalty</span>Rewards · ${member.points || 0} pts</button>`
+        : can.rewards && digits ? `<button class="appt-chip st-browsed" data-join="1" title="Sign ${esc(a.name)} up for rewards"><span class="material-symbols-outlined" style="font-size:13px">add</span>Add to rewards</button>` : ''}
+      ${a.source === 'staff' ? '<span class="appt-chip st-browsed" title="Booked by staff"><span class="material-symbols-outlined" style="font-size:13px">support_agent</span>Staff</span>' : ''}
     </div>
     <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
       <a class="text-tertiary hover:text-primary" href="tel:${esc(a.phone)}"><span class="material-symbols-outlined" style="font-size:16px">call</span> ${esc(digits ? fmtPhone(digits) : a.phone)}</a>
@@ -337,9 +418,15 @@ function notifyOption(a) {
     <input type="checkbox" data-notify checked/> Email customer</label>`;
 }
 
-$('appt-list').addEventListener('click', async (e) => {
+async function onApptClick(e) {
   const mb = e.target.closest('[data-member]');
-  if (mb) { $('member-search').value = ''; showTab('rewards'); selectMember(mb.dataset.member); return; }
+  if (mb) { $('appt-dialog').close(); $('member-search').value = ''; showTab('rewards'); selectMember(mb.dataset.member); return; }
+  if (e.target.closest('[data-join]')) {
+    const a = appointments.find((x) => x.id === e.target.closest('[data-appt]').dataset.appt); if (!a) return;
+    $('appt-dialog').close();
+    openMemberDialog(null, { name: a.name, phone: normPhone(a.phone) || a.phone, email: a.email || '' });
+    return;
+  }
   const btn = e.target.closest('[data-appt-act]'); if (!btn) return;
   const a = appointments.find((x) => x.id === btn.closest('[data-appt]').dataset.appt); if (!a) return;
   const act = btn.dataset.apptAct;
@@ -372,6 +459,173 @@ $('appt-list').addEventListener('click', async (e) => {
     toast(sent === 'sent' ? `${what} — customer emailed.`
       : sent === 'failed' ? `${what}, but the email failed — please call or text ${a.name}.`
       : `${what}. ${a.email ? 'Email isn’t set up' : 'No email on file'} — call or text ${a.name}.`, sent === 'failed');
+  });
+}
+$('appt-list').addEventListener('click', onApptClick);
+$('appt-dialog-body').addEventListener('click', onApptClick);
+
+// ---------- appointment details (opened from the calendar) ----------
+let dialogAppt = null;
+function openApptDialog(id) {
+  dialogAppt = id;
+  refreshApptDialog();
+  if (!$('appt-dialog').open) $('appt-dialog').showModal();
+}
+function refreshApptDialog() {
+  if (!dialogAppt) return;
+  const a = appointments.find((x) => x.id === dialogAppt);
+  if (!a) { if ($('appt-dialog').open) $('appt-dialog').close(); return; }
+  $('appt-dialog-body').innerHTML = `<p class="sr-only">${esc(longDate(a.date))}</p>` + apptCard(a)
+    .replace('<div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom !p-6"', '<div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 !pt-7"')
+    .replace('<div class="flex items-start justify-between gap-3">', `<p class="text-secondary font-bold text-[10px] uppercase tracking-[0.2em] mb-1 pr-12">${esc(longDate(a.date))}</p><div class="flex items-start justify-between gap-3 pr-12">`);
+}
+$('appt-dialog-close').addEventListener('click', () => $('appt-dialog').close());
+$('appt-dialog').addEventListener('click', (e) => { if (e.target === $('appt-dialog')) $('appt-dialog').close(); });
+$('appt-dialog').addEventListener('close', () => { dialogAppt = null; });
+
+// =====================================================================
+// NEW APPOINTMENT (phone / walk-in) — saved as accepted and blocks its time
+// =====================================================================
+let naSel = [];
+let naOcc = [];        // bookings per slot on the chosen date
+let naCapacity = 1;
+const naServices = () => services.filter((s) => s.active !== false);
+const naMinutes = () => naSel.reduce((t, id) => t + (Number(services.find((s) => s.id === id)?.duration) || 30), 0);
+const naTotal = () => round2(naSel.reduce((t, id) => t + (Number(services.find((s) => s.id === id)?.price) || 0), 0));
+
+$('new-appt-btn').addEventListener('click', () => openNewAppt({}));
+$('na-close').addEventListener('click', () => $('new-appt-dialog').close());
+$('na-cancel').addEventListener('click', () => $('new-appt-dialog').close());
+
+function openNewAppt({ date, idx }) {
+  naSel = [];
+  ['na-name', 'na-phone', 'na-email', 'na-notes'].forEach((id) => { $(id).value = ''; });
+  $('na-error').hidden = true; $('na-member').hidden = true;
+  $('na-notify-wrap').hidden = true; $('na-notify').checked = true;
+  $('na-date').value = date || todayKey();
+  $('na-date').min = '';
+  renderNaServices();
+  $('new-appt-dialog').showModal();
+  $('na-name').focus();
+  loadNaDay(idx);
+}
+function renderNaServices() {
+  const list = naServices();
+  $('na-svcs').innerHTML = list.length ? list.map((s) => `<button type="button" class="schip${naSel.includes(s.id) ? ' on' : ''}" data-id="${esc(s.id)}" aria-pressed="${naSel.includes(s.id)}">${esc(s.name)} · ${money(s.price)} · ${Number(s.duration) || 30}m</button>`).join('')
+    : '<p class="text-tertiary text-sm italic">No services yet. Add them in Services &amp; Prices.</p>';
+  const n = naSel.length, mins = naMinutes();
+  $('na-sum-cnt').textContent = n ? `${n} service${n > 1 ? 's' : ''}` : 'No services';
+  $('na-sum-dur').textContent = `${mins} min`;
+  $('na-sum-total').textContent = money(naTotal());
+}
+$('na-svcs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  const id = b.dataset.id;
+  naSel = naSel.includes(id) ? naSel.filter((x) => x !== id) : [...naSel, id];
+  renderNaServices(); renderNaTimes();
+});
+async function loadNaDay(keepIdx) {
+  const date = $('na-date').value;
+  naOcc = [];
+  renderNaTimes(keepIdx, true);
+  if (!date) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'slots'), where('date', '==', date)));
+    if ($('na-date').value !== date) return;
+    snap.docs.forEach((d) => { const x = d.data(); naOcc[x.idx] = (naOcc[x.idx] || 0) + 1; });
+  } catch (e) { console.error(e); }
+  naCapacity = Math.max(1, Number(booking.capacity) || 1);
+  renderNaTimes(keepIdx);
+}
+function naFits(i) {
+  const n = window.slotsFor(naMinutes() || 30);
+  if (i + n > window.SLOT_LABELS.length) return 'runs past closing';
+  for (let j = i; j < i + n; j++) if ((naOcc[j] || 0) >= naCapacity) return 'full';
+  return '';
+}
+function renderNaTimes(keepIdx, loading) {
+  const sel = $('na-time'), prev = keepIdx ?? (sel.value === '' ? null : Number(sel.value));
+  const d = $('na-date').value ? new Date($('na-date').value + 'T00:00') : null;
+  if (loading) { sel.innerHTML = '<option value="">Checking…</option>'; sel.disabled = true; $('na-avail').textContent = ''; return; }
+  sel.disabled = false;
+  if (d && d.getDay() === 0) { $('na-avail').innerHTML = '<span class="text-error">The studio is closed on Sundays.</span>'; }
+  let firstOk = null;
+  sel.innerHTML = window.SLOT_LABELS.map((t, i) => {
+    const why = naFits(i);
+    if (!why && firstOk === null) firstOk = i;
+    return `<option value="${i}"${why ? ' disabled' : ''}>${t}${why ? ` (${why})` : ''}</option>`;
+  }).join('');
+  const pick = prev !== null && !naFits(prev) ? prev : firstOk;
+  if (pick !== null) sel.value = String(pick); else sel.value = '';
+  if (!(d && d.getDay() === 0)) {
+    const free = window.SLOT_LABELS.filter((_, i) => !naFits(i)).length;
+    $('na-avail').textContent = pick === null ? 'No times left on this day for these services.'
+      : prev !== null && prev !== pick ? `${window.SLOT_LABELS[prev]} is taken for this length — picked the next free time.`
+      : `${free} start time${free === 1 ? '' : 's'} available.`;
+  }
+}
+$('na-date').addEventListener('change', () => loadNaDay());
+$('na-phone').addEventListener('input', () => {
+  const d = normPhone($('na-phone').value), m = d && members.find((x) => x.id === d);
+  $('na-member').hidden = !m;
+  if (m) {
+    $('na-member').textContent = `★ Rewards member · ${m.points || 0} pts`;
+    if (!$('na-name').value.trim()) $('na-name').value = m.name;
+    if (!$('na-email').value.trim() && m.email) { $('na-email').value = m.email; $('na-email').dispatchEvent(new Event('input')); }
+  }
+});
+$('na-phone').addEventListener('blur', () => { const d = normPhone($('na-phone').value); if (d) $('na-phone').value = fmtPhone(d); });
+$('na-email').addEventListener('input', () => { $('na-notify-wrap').hidden = !$('na-email').value.trim(); });
+
+$('new-appt-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = (t) => { $('na-error').textContent = t; $('na-error').hidden = false; };
+  $('na-error').hidden = true;
+  const name = $('na-name').value.trim().replace(/\s+/g, ' ');
+  const phone = normPhone($('na-phone').value);
+  const email = $('na-email').value.trim().toLowerCase();
+  const date = $('na-date').value;
+  const idx = $('na-time').value === '' ? NaN : Number($('na-time').value);
+  if (!name) { $('na-name').focus(); return err('Enter the customer’s name.'); }
+  if (!phone) { $('na-phone').focus(); return err('Enter a valid 10-digit phone number.'); }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('na-email').focus(); return err('That email address doesn’t look right.'); }
+  if (!naSel.length) return err('Pick at least one service.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { $('na-date').focus(); return err('Pick a date.'); }
+  if (!(idx >= 0) || naFits(idx)) { $('na-time').focus(); return err('Pick an available start time.'); }
+  const chosen = naSel.map((id) => services.find((s) => s.id === id)).filter(Boolean);
+  const minutes = naMinutes(), slotCount = window.slotsFor(minutes);
+  const sendEmail = !!email && $('na-notify').checked;
+  await busy($('na-save'), async () => {
+    // Re-read the day so two staff can't take the same last seat.
+    const snap = await getDocs(query(collection(db, 'slots'), where('date', '==', date)));
+    const seats = {};
+    snap.docs.forEach((d) => { const x = d.data(); (seats[x.idx] ||= new Set()).add(x.seat); });
+    const slotIds = [];
+    for (let j = idx; j < idx + slotCount; j++) {
+      let seat = -1;
+      for (let k = 0; k < naCapacity; k++) if (!(seats[j] || new Set()).has(k)) { seat = k; break; }
+      if (seat < 0) { naOcc = []; snap.docs.forEach((d) => { const x = d.data(); naOcc[x.idx] = (naOcc[x.idx] || 0) + 1; }); renderNaTimes(idx); throw new Error('That time was just taken. Pick another time.'); }
+      slotIds.push({ id: `${date}_${j}_${seat}`, idx: j, seat });
+    }
+    const ref = doc(collection(db, 'appointments'));
+    const b = writeBatch(db);
+    b.set(ref, {
+      name, phone, email: email || null, notes: $('na-notes').value.trim(),
+      services: chosen.map((s) => ({ id: s.id, name: s.name, price: Number(s.price) || 0, duration: Number(s.duration) || 30 })),
+      total: naTotal(), duration: minutes, date, startIdx: idx, slotCount,
+      timeLabel: window.SLOT_LABELS[idx] + ' – ' + window.slotEndLabel(idx + slotCount),
+      slotIds: slotIds.map((x) => x.id), status: 'accepted', source: 'staff',
+      createdAt: serverTimestamp(), decidedAt: serverTimestamp(), createdBy: auth.currentUser?.email || null,
+    });
+    slotIds.forEach((x) => b.set(doc(db, 'slots', x.id), { date, idx: x.idx, seat: x.seat, appt: ref.id }));
+    await b.commit();
+    $('new-appt-dialog').close();
+    let msg = `Booked ${name} · ${longDate(date).replace(/, \d{4}$/, '')}, ${window.SLOT_LABELS[idx]}.`;
+    if (sendEmail) {
+      const r = await window.sendBookingEmail('status', ref.id);
+      msg += r === 'sent' ? ' Confirmation emailed.' : ' The confirmation email couldn’t be sent.';
+    }
+    toast(msg);
   });
 });
 
@@ -689,7 +943,7 @@ let editingId = null;
 $('new-member-btn').addEventListener('click', () => openMemberDialog(null));
 $('member-cancel').addEventListener('click', () => $('member-dialog').close());
 
-function openMemberDialog(m) {
+function openMemberDialog(m, prefill) {
   editingId = m ? m.id : null;
   $('member-dialog-title').textContent = m ? 'Edit member' : 'New rewards member';
   $('member-save').textContent = m ? 'Save' : 'Sign up';
@@ -698,6 +952,11 @@ function openMemberDialog(m) {
   const q = $('member-search').value.replace(/\D/g, '');
   $('m-phone').value = m ? fmtPhone(m.id) : (q.length >= 7 ? q : '');
   $('m-email').value = m?.email || '';
+  if (prefill) {
+    $('m-name').value = prefill.name || '';
+    $('m-phone').value = prefill.phone && prefill.phone.length === 10 ? fmtPhone(prefill.phone) : prefill.phone || '';
+    $('m-email').value = prefill.email || '';
+  }
   $('member-error').hidden = true;
   $('member-dialog').showModal();
   $('m-name').focus();
@@ -779,9 +1038,9 @@ function renderServices() {
           <div class="e-group col-span-4 sm:col-span-2"><label class="e-label mb-1">Duration</label><select class="e-input f-dur">${durOptions(Number(s.duration) || 30)}</select></div>
           <div class="col-span-12 sm:col-span-2 flex items-center justify-end gap-1">
             <label class="flex items-center gap-1.5 text-xs text-tertiary mr-auto sm:mr-1 cursor-pointer" title="Show on website"><input type="checkbox" class="f-active rounded text-primary focus:ring-primary/30" ${s.active !== false ? 'checked' : ''}/>Live</label>
-            <button class="p-1.5 rounded-full hover:bg-surface-container disabled:opacity-30" data-svc="up" ${i === 0 ? 'disabled' : ''} title="Move up"><span class="material-symbols-outlined" style="font-size:18px">arrow_upward</span></button>
-            <button class="p-1.5 rounded-full hover:bg-surface-container disabled:opacity-30" data-svc="down" ${i === list.length - 1 ? 'disabled' : ''} title="Move down"><span class="material-symbols-outlined" style="font-size:18px">arrow_downward</span></button>
-            <button class="p-1.5 rounded-full hover:bg-error-container text-error" data-svc="delete" title="Delete"><span class="material-symbols-outlined" style="font-size:18px">delete</span></button>
+            <button class="p-1.5 rounded-full hover:bg-surface-container disabled:opacity-30" data-svc="up" ${i === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${esc(s.name)} up"><span class="material-symbols-outlined" style="font-size:18px">arrow_upward</span></button>
+            <button class="p-1.5 rounded-full hover:bg-surface-container disabled:opacity-30" data-svc="down" ${i === list.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${esc(s.name)} down"><span class="material-symbols-outlined" style="font-size:18px">arrow_downward</span></button>
+            <button class="p-1.5 rounded-full hover:bg-error-container text-error" data-svc="delete" title="Delete" aria-label="Delete ${esc(s.name)}"><span class="material-symbols-outlined" style="font-size:18px">delete</span></button>
           </div>
           <div class="col-span-12 flex justify-end -mt-1" hidden data-save-wrap>
             <button class="btn btn-primary" data-svc="save">Save changes</button>
@@ -1032,7 +1291,7 @@ function renderTeam() {
       <div class="flex flex-wrap gap-2 flex-1">${FEATURES.map(([k, l]) => featureChip(k, l, !!f[k])).join('')}</div>
       <div class="flex gap-2 shrink-0">
         <button type="button" class="btn btn-soft !min-h-0 !py-2" data-team-act="reset" title="Email them a link to set a new password"><span class="material-symbols-outlined" style="font-size:16px">key</span><span class="hidden lg:inline">Reset password</span></button>
-        <button type="button" class="btn btn-soft btn-danger !min-h-0 !py-2" data-team-act="remove" title="Remove access"><span class="material-symbols-outlined" style="font-size:16px">person_remove</span></button>
+        <button type="button" class="btn btn-soft btn-danger !min-h-0 !py-2" data-team-act="remove" title="Remove access" aria-label="Remove access for ${esc(m.id)}"><span class="material-symbols-outlined" style="font-size:16px">person_remove</span></button>
       </div>
     </div>`;
   }).join('');

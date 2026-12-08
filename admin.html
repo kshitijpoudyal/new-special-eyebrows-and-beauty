@@ -114,6 +114,76 @@ tailwind.config = {
   .notify-opt input { width:1.05rem; height:1.05rem; border-radius:.3rem; border:1.5px solid #8a7175; color:#a82a55; cursor:pointer; }
   .notify-opt input:focus { box-shadow:0 0 0 2px #fff, 0 0 0 4px rgba(168,42,85,.35); }
   .notify-none { display:inline-flex; align-items:center; gap:.35rem; font-size:.75rem; color:rgba(87,65,69,.7); }
+
+  /* Keyboard focus */
+  :focus { outline:none; }
+  :focus-visible { outline:2px solid #775a19; outline-offset:2px; }
+  .e-input:focus-visible { outline:none; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
+
+  /* Segmented control */
+  .seg { display:inline-flex; background:#f0edeb; border-radius:9999px; padding:.25rem; gap:.15rem; }
+  .seg button { display:inline-flex; align-items:center; gap:.35rem; padding:.45rem .95rem; border-radius:9999px; font-size:.75rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#7d4c6f; transition:background .2s, color .2s; }
+  .seg button:hover:not(.on) { background:#eae8e6; }
+  .seg button.on { background:#fff; color:#a82a55; box-shadow:0 2px 8px rgba(27,28,27,.08); }
+  .schip .cnt:not(:empty) { display:inline-flex; min-width:1.2rem; height:1.2rem; padding:0 .3rem; align-items:center; justify-content:center; border-radius:9999px; background:rgba(119,90,25,.15); font-size:.65rem; font-weight:700; margin-left:.2rem; }
+
+  /* Stat cards */
+  .stat { background:#fff; border-radius:1.5rem; padding:1.1rem 1.25rem; box-shadow:0 20px 40px -15px rgba(27,28,27,.07); text-align:left; transition:transform .15s; }
+  button.stat:hover { transform:translateY(-2px); }
+  .stat .v { font-family:'Noto Serif',serif; font-size:1.9rem; line-height:1.1; font-weight:700; color:#1b1c1b; }
+  .stat .l { font-size:.65rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:#775a19; display:flex; align-items:center; gap:.35rem; }
+  .stat .s { font-size:.75rem; color:rgba(87,65,69,.8); margin-top:.15rem; }
+
+  /* Calendar: event colours */
+  .ev-pending  { --ev-bg:#fff3dc; --ev-fg:#261900; --ev-bar:#e9a91c; }
+  .ev-accepted { --ev-bg:#ffe4ea; --ev-fg:#5c0a2b; --ev-bar:#a82a55; }
+  .ev-done     { --ev-bg:#f0edeb; --ev-fg:#574145; --ev-bar:#8a7175; }
+  .ev-closed   { --ev-bg:#f6f3f1; --ev-fg:#8a7175; --ev-bar:#ddbfc4; }
+  .lg-dot { width:.7rem; height:.7rem; border-radius:.2rem; background:var(--ev-bar); display:inline-block; }
+
+  /* Month */
+  .mgrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+  .mhead { padding:.7rem .5rem; font-size:.65rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:#775a19; text-align:center; background:#f6f3f1; }
+  .mcell { min-height:7.5rem; padding:.4rem; border-top:1px solid rgba(221,191,196,.35); border-left:1px solid rgba(221,191,196,.35); text-align:left; display:flex; flex-direction:column; gap:.2rem; transition:background .15s; min-width:0; }
+  .mcell:nth-child(7n+1) { border-left:none; }
+  .mcell:hover { background:#fcf9f7; }
+  .mcell.out { background:#fbfaf9; } .mcell.out .dn { opacity:.4; }
+  .mcell.closed { background:repeating-linear-gradient(135deg,#fbfaf9 0 6px,#f6f3f1 6px 12px); }
+  .mcell .dn { font-size:.8rem; font-weight:700; color:#574145; width:1.7rem; height:1.7rem; display:flex; align-items:center; justify-content:center; border-radius:9999px; flex-shrink:0; }
+  .mcell.today .dn { background:linear-gradient(135deg,#a82a55,#c9446d); color:#fff; }
+  .mev { display:block; width:100%; font-size:.7rem; line-height:1.25; padding:.15rem .4rem; border-radius:.4rem; background:var(--ev-bg); color:var(--ev-fg); border-left:3px solid var(--ev-bar); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; }
+  .mev:hover { filter:brightness(.97); }
+  .mmore { font-size:.7rem; font-weight:700; color:#a82a55; text-align:left; padding-left:.4rem; }
+  @media (max-width:767px) { .mcell { min-height:4.5rem; } .mev { font-size:0; padding:0; height:.4rem; border-left:none; background:var(--ev-bar); border-radius:9999px; } .mev .t { display:none; } }
+
+  /* Week / day timeline */
+  .tl-wrap { overflow-x:auto; }
+  .tl { display:grid; position:relative; }
+  .tl-head { position:sticky; top:0; z-index:3; background:#f6f3f1; padding:.6rem .5rem; text-align:center; border-left:1px solid rgba(221,191,196,.35); }
+  .tl-head:first-child { border-left:none; }
+  .tl-head .wd { font-size:.65rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:#775a19; }
+  .tl-head .d { font-family:'Noto Serif',serif; font-size:1.25rem; color:#1b1c1b; line-height:1.3; display:inline-flex; width:2.1rem; height:2.1rem; align-items:center; justify-content:center; border-radius:9999px; }
+  .tl-head.today .d { background:linear-gradient(135deg,#a82a55,#c9446d); color:#fff; }
+  .tl-head .c { font-size:.65rem; color:rgba(87,65,69,.75); }
+  .tl-times { position:relative; }
+  .tl-times span { position:absolute; right:.5rem; transform:translateY(-50%); font-size:.65rem; color:rgba(87,65,69,.7); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tl-col { position:relative; border-left:1px solid rgba(221,191,196,.35); }
+  .tl-slot { position:absolute; left:0; right:0; border-top:1px solid rgba(221,191,196,.25); transition:background .15s; }
+  .tl-slot.hr { border-top-color:rgba(221,191,196,.5); }
+  .tl-slot:hover { background:rgba(255,222,165,.35); }
+  .tl-slot:hover::after { content:'+ Add'; position:absolute; left:.5rem; top:50%; transform:translateY(-50%); font-size:.65rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#775a19; }
+  .tl-ev { position:absolute; border-radius:.6rem; padding:.3rem .5rem; background:var(--ev-bg); color:var(--ev-fg); border-left:4px solid var(--ev-bar); text-align:left; overflow:hidden; font-size:.75rem; line-height:1.25; box-shadow:0 4px 12px -6px rgba(27,28,27,.18); transition:box-shadow .15s, transform .15s; z-index:1; }
+  .tl-ev:hover { box-shadow:0 8px 20px -8px rgba(27,28,27,.3); z-index:2; }
+  .tl-ev.ev-pending { border:1.5px dashed var(--ev-bar); border-left:4px solid var(--ev-bar); }
+  .tl-times span:first-child { transform:none; }
+  button.tl-head:hover { background:#f0edeb; }
+  .tl-ev .tm { font-weight:700; font-size:.7rem; opacity:.85; }
+  .tl-ev .nm { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tl-ev .sv { opacity:.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tl-now { position:absolute; left:0; right:0; height:2px; background:#ba1a1a; z-index:2; pointer-events:none; }
+  .tl-now::before { content:''; position:absolute; left:-5px; top:-4px; width:10px; height:10px; border-radius:9999px; background:#ba1a1a; }
+  .tl-closed { display:flex; align-items:center; justify-content:center; height:100%; color:rgba(87,65,69,.6); font-size:.75rem; font-style:italic; background:repeating-linear-gradient(135deg,#fbfaf9 0 6px,#f6f3f1 6px 12px); }
 </style>
 </head>
 <body class="bg-surface min-h-screen selection:bg-primary-fixed selection:text-on-primary-fixed-variant">
@@ -136,9 +206,10 @@ tailwind.config = {
     <h1 class="font-serif text-3xl md:text-4xl text-on-background mt-6 mb-8">Studio Admin</h1>
     <div class="space-y-6">
       <div class="e-group"><label class="e-label mb-1" for="login-email">Email</label><input class="e-input" id="login-email" type="email" autocomplete="username" required/></div>
-      <div class="e-group"><label class="e-label mb-1" for="login-pass">Password</label><input class="e-input" id="login-pass" type="password" autocomplete="current-password" required/></div>
+      <div class="e-group relative"><label class="e-label mb-1" for="login-pass">Password</label><input class="e-input" id="login-pass" type="password" autocomplete="current-password" required style="padding-right:2.5rem"/>
+        <button type="button" id="pass-toggle" class="absolute right-0 bottom-1 w-9 h-9 flex items-center justify-center rounded-full text-tertiary hover:bg-surface-container" aria-label="Show password" aria-pressed="false"><span class="material-symbols-outlined" style="font-size:20px">visibility</span></button></div>
     </div>
-    <p id="login-error" class="text-error text-sm mt-5" hidden></p>
+    <p id="login-error" class="text-error text-sm mt-5" role="alert" hidden></p>
     <button id="login-btn" type="submit" class="btn btn-primary w-full mt-8">Sign in</button>
     <button id="forgot-btn" type="button" class="btn-text mt-5">Forgot password?</button>
   </form>
@@ -158,12 +229,12 @@ tailwind.config = {
       </div>
     </div>
     <nav class="max-w-screen-xl mx-auto px-4 md:px-8 pb-3 flex gap-2 overflow-x-auto" role="tablist">
-      <button class="tab on" data-tab="appointments" role="tab">Appointments <span id="pending-badge" class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-primary text-white text-[10px] tracking-normal" hidden></span></button>
-      <button class="tab" data-tab="rewards" role="tab">Rewards</button>
-      <button class="tab" data-tab="services" role="tab">Services &amp; Prices</button>
-      <button class="tab" data-tab="analytics" role="tab">Analytics</button>
-      <button class="tab" data-tab="settings" role="tab">Settings</button>
-      <button class="tab" data-tab="team" role="tab" hidden><span class="material-symbols-outlined" style="font-size:16px">shield_person</span> Team</button>
+      <button class="tab on" data-tab="appointments" role="tab" aria-selected="true">Appointments <span id="pending-badge" aria-label="pending requests" class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-primary text-white text-[10px] tracking-normal" hidden></span></button>
+      <button class="tab" data-tab="rewards" role="tab" aria-selected="false">Rewards</button>
+      <button class="tab" data-tab="services" role="tab" aria-selected="false">Services &amp; Prices</button>
+      <button class="tab" data-tab="analytics" role="tab" aria-selected="false">Analytics</button>
+      <button class="tab" data-tab="settings" role="tab" aria-selected="false">Settings</button>
+      <button class="tab" data-tab="team" role="tab" aria-selected="false" hidden><span class="material-symbols-outlined" style="font-size:16px">shield_person</span> Team</button>
     </nav>
   </header>
 
@@ -176,14 +247,63 @@ tailwind.config = {
           <span class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-2 block">Bookings</span>
           <h2 class="font-serif text-3xl md:text-4xl text-on-background">Appointments</h2>
         </div>
-        <div id="appt-filters" class="flex gap-2 overflow-x-auto">
-          <button class="schip on" data-filter="pending">Pending</button>
-          <button class="schip" data-filter="upcoming">Upcoming</button>
-          <button class="schip" data-filter="past">Past</button>
-          <button class="schip" data-filter="closed">Declined</button>
+        <div class="flex items-center gap-3 flex-wrap">
+          <div id="appt-view" class="seg" role="group" aria-label="View">
+            <button type="button" data-view="list" class="on" aria-pressed="true"><span class="material-symbols-outlined" style="font-size:18px">view_agenda</span>List</button>
+            <button type="button" data-view="calendar" aria-pressed="false"><span class="material-symbols-outlined" style="font-size:18px">calendar_month</span>Calendar</button>
+          </div>
+          <button type="button" id="new-appt-btn" class="btn btn-primary"><span class="material-symbols-outlined" style="font-size:18px">add</span>New appointment</button>
         </div>
       </div>
-      <div id="appt-list" class="space-y-8"></div>
+
+      <!-- At-a-glance numbers -->
+      <div id="appt-stats" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-8"></div>
+
+      <!-- List view -->
+      <div id="appt-list-view">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+          <div id="appt-filters" class="flex gap-2 overflow-x-auto" role="group" aria-label="Filter appointments">
+            <button class="schip on" data-filter="pending" aria-pressed="true">Pending <span class="cnt" data-cnt="pending"></span></button>
+            <button class="schip" data-filter="upcoming" aria-pressed="false">Upcoming <span class="cnt" data-cnt="upcoming"></span></button>
+            <button class="schip" data-filter="past" aria-pressed="false">Past</button>
+            <button class="schip" data-filter="closed" aria-pressed="false">Declined</button>
+          </div>
+          <div class="e-group relative md:w-72">
+            <span class="material-symbols-outlined absolute left-0 top-1/2 -translate-y-1/2 text-tertiary/60" style="font-size:20px" aria-hidden="true">search</span>
+            <label for="appt-search" class="sr-only">Search appointments</label>
+            <input id="appt-search" class="e-input" style="padding-left:1.75rem" type="search" placeholder="Search name, phone or email" autocomplete="off"/>
+          </div>
+        </div>
+        <div id="appt-list" class="space-y-8"></div>
+      </div>
+
+      <!-- Calendar view -->
+      <div id="appt-cal-view" hidden>
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2">
+            <button type="button" id="cal-today" class="btn btn-soft !min-h-0 !py-2">Today</button>
+            <button type="button" id="cal-prev" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container" aria-label="Previous"><span class="material-symbols-outlined">chevron_left</span></button>
+            <button type="button" id="cal-next" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container" aria-label="Next"><span class="material-symbols-outlined">chevron_right</span></button>
+            <h3 id="cal-title" class="font-serif text-xl md:text-2xl text-on-background ml-1" aria-live="polite"></h3>
+          </div>
+          <div class="flex items-center gap-3 flex-wrap">
+            <label class="notify-opt"><input type="checkbox" id="cal-show-closed"/> Show declined &amp; cancelled</label>
+            <div id="cal-mode" class="seg" role="group" aria-label="Calendar range">
+              <button type="button" data-mode="month" aria-pressed="false">Month</button>
+              <button type="button" data-mode="week" class="on" aria-pressed="true">Week</button>
+              <button type="button" data-mode="day" aria-pressed="false">Day</button>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-x-5 gap-y-1 mb-4 text-xs text-tertiary" aria-hidden="true">
+          <span class="flex items-center gap-1.5"><span class="lg-dot ev-pending"></span>Pending</span>
+          <span class="flex items-center gap-1.5"><span class="lg-dot ev-accepted"></span>Accepted</span>
+          <span class="flex items-center gap-1.5"><span class="lg-dot ev-done"></span>Past</span>
+          <span class="flex items-center gap-1.5"><span class="lg-dot ev-closed"></span>Declined / cancelled</span>
+          <span class="hidden md:inline text-tertiary/70">· Click an empty time to add an appointment</span>
+        </div>
+        <div id="appt-cal" class="bg-surface-container-lowest rounded-[2rem] ambient-bloom overflow-hidden"></div>
+      </div>
     </section>
 
     <!-- ===== REWARDS TAB ===== -->
@@ -296,7 +416,7 @@ tailwind.config = {
             <button class="schip" data-range="30">30 days</button>
             <button class="schip" data-range="90">90 days</button>
           </div>
-          <button id="an-refresh" class="btn btn-soft !min-h-0 !py-2" title="Refresh"><span class="material-symbols-outlined" style="font-size:18px">refresh</span></button>
+          <button id="an-refresh" class="btn btn-soft !min-h-0 !py-2" title="Refresh" aria-label="Refresh analytics"><span class="material-symbols-outlined" style="font-size:18px">refresh</span></button>
         </div>
       </div>
       <p id="an-status" class="text-tertiary text-sm mb-4"></p>
@@ -436,10 +556,55 @@ tailwind.config = {
       <div class="e-group"><label class="e-label mb-1" for="m-phone">Phone number</label><input id="m-phone" class="e-input" type="tel" inputmode="tel" placeholder="(xxx) xxx-xxxx" autocomplete="off" required/></div>
       <div class="e-group"><label class="e-label mb-1" for="m-email">Email <span style="opacity:.5;font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label><input id="m-email" class="e-input" type="email" autocomplete="off"/></div>
     </div>
-    <p id="member-error" class="text-error text-sm mt-4" hidden></p>
+    <p id="member-error" class="text-error text-sm mt-4" role="alert" hidden></p>
     <div class="flex justify-end gap-3 mt-8">
       <button type="button" id="member-cancel" class="btn btn-soft">Cancel</button>
       <button type="submit" id="member-save" class="btn btn-primary">Sign up</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== APPOINTMENT DETAIL DIALOG (from calendar) ===== -->
+<dialog id="appt-dialog" aria-label="Appointment details" style="max-width:min(34rem, calc(100vw - 2rem))">
+  <div class="relative">
+    <button type="button" id="appt-dialog-close" class="absolute top-4 right-4 z-10 w-10 h-10 flex items-center justify-center rounded-full bg-surface-container-lowest hover:bg-surface-container" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+    <div id="appt-dialog-body"></div>
+  </div>
+</dialog>
+
+<!-- ===== NEW APPOINTMENT DIALOG (phone / walk-in bookings) ===== -->
+<dialog id="new-appt-dialog" style="max-width:min(40rem, calc(100vw - 2rem))">
+  <form id="new-appt-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 max-h-[90vh] overflow-y-auto" novalidate>
+    <div class="flex items-start justify-between gap-4 mb-6">
+      <div>
+        <span class="text-secondary font-bold tracking-[0.3em] uppercase text-[10px] block mb-1">Phone or walk-in</span>
+        <h2 class="font-serif text-2xl text-on-background">New appointment</h2>
+      </div>
+      <button type="button" id="na-close" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container shrink-0" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+      <div class="e-group"><label class="e-label mb-1" for="na-name">Customer name</label><input id="na-name" class="e-input" autocomplete="off" required/></div>
+      <div class="e-group relative"><label class="e-label mb-1" for="na-phone">Phone</label><input id="na-phone" class="e-input" type="tel" inputmode="tel" placeholder="(xxx) xxx-xxxx" autocomplete="off" required/>
+        <p id="na-member" class="text-xs text-secondary font-semibold mt-1" hidden></p></div>
+      <div class="e-group sm:col-span-2"><label class="e-label mb-1" for="na-email">Email <span style="opacity:.6;font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label><input id="na-email" class="e-input" type="email" autocomplete="off"/></div>
+    </div>
+    <p class="e-label mt-6 mb-2">Services</p>
+    <div id="na-svcs" class="flex flex-wrap gap-2"></div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-6">
+      <div class="e-group"><label class="e-label mb-1" for="na-date">Date</label><input id="na-date" class="e-input" type="date" required/></div>
+      <div class="e-group"><label class="e-label mb-1" for="na-time">Start time</label><select id="na-time" class="e-input" required></select></div>
+    </div>
+    <p id="na-avail" class="text-xs text-tertiary mt-2"></p>
+    <div class="e-group mt-5"><label class="e-label mb-1" for="na-notes">Notes <span style="opacity:.6;font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label><input id="na-notes" class="e-input" autocomplete="off"/></div>
+    <div class="mt-6 bg-surface-container-low rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+      <p class="text-sm text-tertiary"><span id="na-sum-cnt" class="font-semibold text-on-background">No services</span> · <span id="na-sum-dur">0 min</span></p>
+      <p id="na-sum-total" class="font-serif text-xl font-bold text-primary">$0</p>
+    </div>
+    <p id="na-error" class="text-error text-sm mt-4" role="alert" hidden></p>
+    <div class="flex flex-wrap items-center justify-end gap-3 mt-6">
+      <label class="notify-opt mr-auto" id="na-notify-wrap" hidden><input type="checkbox" id="na-notify" checked/> Email confirmation</label>
+      <button type="button" id="na-cancel" class="btn btn-soft">Cancel</button>
+      <button type="submit" id="na-save" class="btn btn-primary"><span class="material-symbols-outlined" style="font-size:18px">event_available</span>Book it</button>
     </div>
   </form>
 </dialog>
