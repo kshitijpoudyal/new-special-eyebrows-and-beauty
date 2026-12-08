@@ -1,17 +1,29 @@
 import { app, db, useEmulator } from './firebase-config.js';
+import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot,
   query, orderBy, limit, runTransaction, serverTimestamp, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import {
   getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut,
-  onAuthStateChanged, sendPasswordResetEmail,
+  onAuthStateChanged, sendPasswordResetEmail, createUserWithEmailAndPassword,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { initAnalytics, showAnalytics, resetAnalytics } from './admin-analytics.js';
 import { confirmDialog } from './confirm-dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const CATS = window.SERVICE_CATEGORIES;
+
+// The super admin sees everything and manages who else can use which section
+// (Team tab). Must match isSuper() in firestore.rules.
+const SUPER_ADMIN = 'admin@eyebrows.com';
+const FEATURES = [
+  ['appointments', 'Appointments'],
+  ['rewards', 'Rewards'],
+  ['services', 'Services & Prices'],
+  ['analytics', 'Analytics'],
+  ['settings', 'Settings'],
+];
 
 // ---------- helpers ----------
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,8 +91,13 @@ let apptFilter = 'pending';
 let selectedId = null;
 let historyItems = [];
 let visitSel = [];            // service ids ticked in "record visit"
-let unsubs = [];
+let unsubs = [];              // data listeners (restarted when access changes)
+let accessUnsubs = [];        // access/team listeners (live for the whole sign-in)
 let unsubHistory = null;
+let isSuper = false;
+let can = {};                 // feature -> true for the signed-in account
+let team = [];                // super admin: access docs of all staff
+let currentTab = 'appointments';
 
 // ---------- auth ----------
 $('login-form').addEventListener('submit', async (e) => {
@@ -104,22 +121,59 @@ $('forgot-btn').addEventListener('click', async () => {
 });
 $('signout-btn').addEventListener('click', () => signOut(auth));
 
-onAuthStateChanged(auth, (user) => {
+function stopData() {
   unsubs.forEach((u) => u()); unsubs = [];
   if (unsubHistory) { unsubHistory(); unsubHistory = null; }
+}
+
+onAuthStateChanged(auth, (user) => {
+  stopData();
+  accessUnsubs.forEach((u) => u()); accessUnsubs = [];
   $('login-view').hidden = !!user;
   $('app-view').hidden = !user;
-  if (!user) { members = []; services = []; appointments = []; selectedId = null; resetAnalytics(); return; }
+  members = []; appointments = []; selectedId = null; team = []; can = {}; resetAnalytics();
+  if (!user) return;
   $('user-email').textContent = user.email;
   // Staff visits to the public site shouldn't count in Analytics (see js/analytics.js).
   try { localStorage.setItem('nsb-staff', '1'); } catch (_) {}
-  if (!$('tab-analytics').hidden) showAnalytics(true);
-  startListeners();
+  // Show nothing until we know what this account may see.
+  document.querySelectorAll('.tab').forEach((t) => { t.hidden = true; });
+  document.querySelectorAll('main > section').forEach((sec) => { sec.hidden = true; });
+  const email = String(user.email || '').toLowerCase();
+  isSuper = email === SUPER_ADMIN;
+  if (isSuper) {
+    can = Object.fromEntries(FEATURES.map(([f]) => [f, true]));
+    applyAccess();
+    accessUnsubs.push(onSnapshot(collection(db, 'access'), (snap) => {
+      team = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.id.localeCompare(b.id));
+      renderTeam();
+    }, (e) => { console.error(e); toast(errMsg(e), true); }));
+  } else {
+    // Follow this account's access live, so the owner's changes show up right away.
+    accessUnsubs.push(onSnapshot(doc(db, 'access', email), (snap) => {
+      can = (snap.exists() && snap.data().features) || {};
+      applyAccess();
+    }, (e) => { console.error(e); can = {}; applyAccess(); toast(errMsg(e), true); }));
+  }
 });
+
+/** Shows only the tabs this account may use and (re)starts their data listeners. */
+function applyAccess() {
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.hidden = t.dataset.tab === 'team' ? !isSuper : !can[t.dataset.tab];
+  });
+  stopData();
+  members = []; appointments = [];
+  startListeners();
+  const allowed = FEATURES.map(([f]) => f).filter((f) => can[f]);
+  if (currentTab === 'team' && isSuper) showTab('team');
+  else showTab(allowed.includes(currentTab) ? currentTab : allowed[0] || 'none', true);
+  renderAppointments(); renderMemberList(); renderDetail();
+}
 
 function startListeners() {
   const onErr = (e) => { console.error(e); toast(errMsg(e), true); };
-  unsubs.push(onSnapshot(query(collection(db, 'members'), orderBy('name')), (snap) => {
+  if (can.rewards) unsubs.push(onSnapshot(query(collection(db, 'members'), orderBy('name')), (snap) => {
     members = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderMemberList(); renderDetail(); renderAppointments();
   }, onErr));
@@ -128,7 +182,7 @@ function startListeners() {
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     renderServices(); renderDetail();
   }, onErr));
-  unsubs.push(onSnapshot(query(collection(db, 'appointments'), orderBy('date')), (snap) => {
+  if (can.appointments) unsubs.push(onSnapshot(query(collection(db, 'appointments'), orderBy('date')), (snap) => {
     appointments = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => a.date.localeCompare(b.date) || a.startIdx - b.startIdx);
     renderAppointments();
@@ -138,7 +192,7 @@ function startListeners() {
     $('set-capacity').value = booking.capacity;
   }, onErr));
   // Admin-only doc (not under /settings, which is public) read by the email script.
-  unsubs.push(onSnapshot(doc(db, 'private', 'notifications'), (snap) => {
+  if (can.settings) unsubs.push(onSnapshot(doc(db, 'private', 'notifications'), (snap) => {
     $('set-owner-emails').value = ((snap.exists() && snap.data().ownerEmails) || []).join('\n');
   }, onErr));
   unsubs.push(onSnapshot(doc(db, 'settings', 'rewards'), (snap) => {
@@ -148,9 +202,11 @@ function startListeners() {
 }
 
 // ---------- tabs ----------
-function showTab(name) {
+function showTab(name, fromAccess) {
+  if (name !== 'none' && (name === 'team' ? !isSuper : !can[name])) return;
+  if (!fromAccess || name !== 'none') currentTab = name;
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.tab === name));
-  ['appointments', 'rewards', 'services', 'analytics', 'settings'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
+  ['appointments', 'rewards', 'services', 'analytics', 'settings', 'team', 'none'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
   if (name === 'analytics') showAnalytics();
 }
 initAnalytics({
@@ -831,5 +887,107 @@ $('notify-form').addEventListener('submit', async (e) => {
     await setDoc(doc(db, 'private', 'notifications'), { ownerEmails: list });
     toast(list.length ? `Saved — new requests go to ${list.length} email${list.length > 1 ? 's' : ''}.`
       : 'Saved — using the emails set in the email script.');
+  });
+});
+
+// =====================================================================
+// TEAM & ACCESS (super admin only)
+// =====================================================================
+$('super-email').textContent = SUPER_ADMIN;
+const featureChip = (f, label, on, extra = '') =>
+  `<button type="button" class="schip${on ? ' on' : ''}" data-feature="${f}" ${extra}>${on ? '✓ ' : ''}${esc(label)}</button>`;
+let addFeatures = { appointments: true, rewards: true };
+function renderAddFeatures() {
+  $('team-add-features').innerHTML = FEATURES.map(([f, l]) => featureChip(f, l, !!addFeatures[f])).join('');
+}
+renderAddFeatures();
+$('team-add-features').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-feature]'); if (!b) return;
+  addFeatures[b.dataset.feature] = !addFeatures[b.dataset.feature];
+  renderAddFeatures();
+});
+
+function renderTeam() {
+  if (!team.length) {
+    $('team-list').innerHTML = '<p class="text-tertiary text-sm">No other staff accounts yet. Add one above.</p>';
+    return;
+  }
+  $('team-list').innerHTML = team.map((m) => {
+    const f = m.features || {};
+    const none = !FEATURES.some(([k]) => f[k]);
+    return `<div class="rounded-2xl bg-surface-container-low p-4 flex flex-col md:flex-row md:items-center gap-3" data-member-email="${esc(m.id)}">
+      <div class="md:w-64 shrink-0 min-w-0">
+        <p class="font-semibold text-on-background break-all">${esc(m.id)}</p>
+        <p class="text-xs ${none ? 'text-error' : 'text-tertiary/70'}">${none ? 'No access (can sign in but sees nothing)' : 'Added ' + fmtDate(m.addedAt)}</p>
+      </div>
+      <div class="flex flex-wrap gap-2 flex-1">${FEATURES.map(([k, l]) => featureChip(k, l, !!f[k])).join('')}</div>
+      <div class="flex gap-2 shrink-0">
+        <button type="button" class="btn btn-soft !min-h-0 !py-2" data-team-act="reset" title="Email them a link to set a new password"><span class="material-symbols-outlined" style="font-size:16px">key</span><span class="hidden lg:inline">Reset password</span></button>
+        <button type="button" class="btn btn-soft btn-danger !min-h-0 !py-2" data-team-act="remove" title="Remove access"><span class="material-symbols-outlined" style="font-size:16px">person_remove</span></button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+$('team-list').addEventListener('click', async (e) => {
+  const row = e.target.closest('[data-member-email]'); if (!row) return;
+  const email = row.dataset.memberEmail;
+  const m = team.find((x) => x.id === email); if (!m) return;
+  const chip = e.target.closest('[data-feature]');
+  if (chip) {
+    const f = chip.dataset.feature;
+    const on = !(m.features || {})[f];
+    await busy(chip, async () => {
+      await setDoc(doc(db, 'access', email), { features: { [f]: on } }, { merge: true });
+      toast(`${FEATURES.find(([k]) => k === f)[1]} ${on ? 'turned on' : 'turned off'} for ${email}.`);
+    });
+    return;
+  }
+  const act = e.target.closest('[data-team-act]')?.dataset.teamAct;
+  if (act === 'remove') {
+    if (!await confirmDialog({ title: 'Remove access?', message: `${email} will no longer see any admin sections. Their login still exists (delete it in Firebase → Authentication if you want).`, confirmText: 'Remove', danger: true, icon: 'person_remove' })) return;
+    await busy(e.target.closest('button'), async () => { await deleteDoc(doc(db, 'access', email)); toast(`${email} removed.`); });
+  } else if (act === 'reset') {
+    await busy(e.target.closest('button'), async () => { await sendPasswordResetEmail(auth, email); toast(`Password reset email sent to ${email}.`); });
+  }
+});
+
+/** Creates a login without signing the super admin out (uses a second, temporary Firebase app). */
+async function createLogin(email, password) {
+  const tmp = initializeApp(app.options, 'create-' + Date.now());
+  const tmpAuth = getAuth(tmp);
+  if (useEmulator) connectAuthEmulator(tmpAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  try {
+    await createUserWithEmailAndPassword(tmpAuth, email, password);
+    await signOut(tmpAuth);
+    return 'created';
+  } catch (err) {
+    if (err.code === 'auth/email-already-in-use') return 'exists';
+    if (err.code === 'auth/admin-restricted-operation' || err.code === 'auth/operation-not-allowed') {
+      throw new Error('Creating logins from here is turned off in Firebase. Create it in Firebase → Authentication → Users, then add it here without a password.');
+    }
+    if (err.code === 'auth/weak-password') throw new Error('Password must be at least 6 characters.');
+    throw err;
+  } finally { deleteApp(tmp).catch(() => {}); }
+}
+
+$('team-add-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('team-email').value.trim().toLowerCase();
+  const pass = $('team-pass').value;
+  if (!/^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(email)) return toast('Enter a valid email.', true);
+  if (email === SUPER_ADMIN) return toast('That’s the super admin account — it already has everything.', true);
+  if (pass && pass.length < 6) return toast('Password must be at least 6 characters.', true);
+  await busy(e.submitter || $('team-add-form').querySelector('button'), async () => {
+    let login = '';
+    if (pass) login = await createLogin(email, pass);
+    await setDoc(doc(db, 'access', email), {
+      features: Object.fromEntries(FEATURES.map(([f]) => [f, !!addFeatures[f]])),
+      addedAt: serverTimestamp(), addedBy: auth.currentUser.email,
+    }, { merge: true });
+    $('team-email').value = ''; $('team-pass').value = '';
+    toast(login === 'created' ? `Login created for ${email}. Share the password with them.`
+      : login === 'exists' ? `${email} already had a login (password unchanged). Access saved.`
+      : `Access saved for ${email}. They need a login: create one with a password here or in Firebase.`);
   });
 });
