@@ -163,6 +163,14 @@
   .hours-day input { width: 1.1rem; height: 1.1rem; accent-color: #a82a55; }
   .hours-row input[type=time]:disabled { opacity: .35; }
   @media (max-width: 640px) { .hours-row { grid-template-columns: 1fr 1fr; } .hours-day { grid-column: 1 / -1; } .hours-row > span.text-sm:not(.hours-closed) { display: none; } }
+  /* Settings → Social media */
+  .social-row { display: grid; grid-template-columns: 2.25rem minmax(0, 11rem) minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .35rem 0; }
+  .social-ico { width: 2.25rem; height: 2.25rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: rgba(168,42,85,.1); color: #a82a55; }
+  .social-acts { display: flex; gap: .15rem; }
+  .social-acts button { width: 2.25rem; height: 2.25rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: rgba(87,65,69,.8); }
+  .social-acts button:hover:not(:disabled) { background: rgba(168,42,85,.08); color: #a82a55; }
+  .social-acts button:disabled { opacity: .3; }
+  @media (max-width: 640px) { .social-row { grid-template-columns: 2.25rem minmax(0, 1fr) auto; grid-template-areas: 'ico plat acts' 'url url url'; padding: .6rem 0; } .social-ico { grid-area: ico; } .social-platform { grid-area: plat; } .social-url { grid-area: url; } .social-acts { grid-area: acts; } }
 </style>
 <!-- Built from src/tailwind.css (npm run build:css). Kept last in <head> so it
      overrides the page styles above, as the old Tailwind CDN script did. -->
@@ -490,6 +498,19 @@
           <p id="hours-summary" class="text-tertiary text-sm"></p>
         </div>
       </form>
+      <form id="social-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6" novalidate>
+        <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">share</span><h3 class="font-serif text-xl">Social media</h3></div>
+        <p class="text-tertiary text-xs mb-4 max-w-lg">Up to 5 links, shown as icons in the Contact section and the footer of the website, in this order. Paste a link and the platform is picked for you.</p>
+        <div id="social-rows"></div>
+        <button type="button" id="social-add" class="btn btn-soft mt-3"><span class="material-symbols-outlined" style="font-size:1.1rem">add</span>Add link</button>
+        <div class="flex flex-col md:flex-row md:items-center gap-4 mt-5">
+          <div class="flex gap-3">
+            <button type="submit" class="btn btn-primary">Save social links</button>
+            <button type="button" id="social-reset" class="btn btn-soft">Undo changes</button>
+          </div>
+          <p id="social-summary" class="text-tertiary text-sm"></p>
+        </div>
+      </form>
       <form id="booking-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6 flex flex-col md:flex-row md:items-end gap-6" novalidate>
         <div class="flex-1">
           <div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-primary">event_available</span><h3 class="font-serif text-xl">Booking</h3></div>
@@ -610,6 +631,7 @@
 </div>
 
 <script src="js/services-data.js"></script>
+<script src="js/social-links.js"></script>
 <script src="js/email-config.js"></script>
 <script type="module" src="js/admin.js"></script>
 </body>

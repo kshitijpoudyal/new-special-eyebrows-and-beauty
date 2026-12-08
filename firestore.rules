@@ -34,7 +34,25 @@ service cloud.firestore {
       // drive the website's hours and booking times, so only Settings staff edit them.
       allow write: if id == 'hours'
         ? can('settings') && validHours(request.resource.data)
+        : id == 'social'
+        ? can('settings') && validSocial(request.resource.data)
         : can('settings') || can('services');
+    }
+    // settings/social = { links: [up to 5 × {platform, url:'https://…'}], updatedAt, updatedBy }
+    // Shown as links on the website, so only http(s) addresses are allowed.
+    function validSocial(d) {
+      return d.keys().hasOnly(['links', 'updatedAt', 'updatedBy'])
+        && d.links is list && d.links.size() <= 5
+        && (d.links.size() < 1 || validLink(d.links[0])) && (d.links.size() < 2 || validLink(d.links[1]))
+        && (d.links.size() < 3 || validLink(d.links[2])) && (d.links.size() < 4 || validLink(d.links[3]))
+        && (d.links.size() < 5 || validLink(d.links[4]));
+    }
+    function validLink(x) {
+      return x is map && x.keys().hasOnly(['platform', 'url'])
+        && x.platform in ['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'threads', 'pinterest',
+                          'snapchat', 'whatsapp', 'google', 'yelp', 'other']
+        && x.url is string && x.url.size() <= 300
+        && x.url.matches('^https?://[^\\s<>"\']+$');
     }
     // settings/hours = { days: [7 × {closed:true} or {open:'HH:MM', close:'HH:MM'}], updatedAt, updatedBy }
     function validHours(d) {
