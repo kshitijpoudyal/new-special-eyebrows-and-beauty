@@ -67,8 +67,9 @@ service cloud.firestore {
       allow update, delete: if can('appointments');
     }
 
-    // Visitor analytics (js/analytics.js): one doc per website visit, no
-    // personal info. Visitors can only write their own visit doc (random id);
+    // Visitor analytics (js/analytics.js): one doc per website visit, with the
+    // visitor's IP, approximate location and device details (no names, phones
+    // or emails). Visitors can only write their own visit doc (random id);
     // only admins can read or delete them.
     match /visits/{id} {
       allow read, delete: if can('analytics');
@@ -79,14 +80,41 @@ service cloud.firestore {
     }
     function validVisit(d) {
       return d.keys().hasOnly(['id', 'vid', 'n', 'start', 'last', 'updatedAt', 'land', 'ref', 'src',
-                               'device', 'w', 'browser', 'os', 'events'])
+                               'device', 'w', 'browser', 'os', 'events', 'ip', 'geo', 'dev'])
         && d.updatedAt == request.time
         && d.start is int && d.last is int && d.last >= d.start
         && d.vid is string && d.vid.size() <= 40
         && d.land is string && d.land.size() <= 200
         && d.ref is string && d.ref.size() <= 200
         && d.src is string && d.src.size() <= 200
-        && d.events is list && d.events.size() <= 400;
+        && d.events is list && d.events.size() <= 400
+        && clientInfoOk(d);
+    }
+    // IP / location / device fields shared by visits and login attempts.
+    function clientInfoOk(d) {
+      return (!('ip' in d) || (d.ip is string && d.ip.size() <= 64))
+        && (!('geo' in d) || (d.geo is map && d.geo.size() <= 12))
+        && (!('dev' in d) || (d.dev is map && d.dev.size() <= 20));
+    }
+
+    // Admin sign-in attempts and password-reset requests (js/admin.js), for
+    // the super admin's Team tab. Failed attempts come from signed-out
+    // browsers, so anyone may add one; a *successful* sign-in can only be
+    // recorded by that signed-in account. Entries can't be edited.
+    match /logins/{id} {
+      allow read, delete: if isSuper();
+      allow create: if validLogin(request.resource.data)
+        && (request.resource.data.kind == 'reset' || request.resource.data.ok == false
+            || (signedIn() && request.auth.token.email.lower() == request.resource.data.email));
+    }
+    function validLogin(d) {
+      return d.keys().hasOnly(['kind', 'email', 'ok', 'code', 'at', 'ip', 'geo', 'dev'])
+        && d.kind in ['login', 'reset']
+        && d.ok is bool
+        && d.at == request.time
+        && d.email is string && d.email.size() <= 200
+        && d.code is string && d.code.size() <= 100
+        && clientInfoOk(d);
     }
 
     // Private settings (e.g. who gets booking alerts): admins only.

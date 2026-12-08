@@ -96,6 +96,13 @@ tailwind.config = {
   .st-pending { background:#ffdea5; color:#261900; }
   .st-accepted { background:#ffd9df; color:#8b1040; }
   .st-rejected, .st-cancelled { background:#eae8e6; color:#574145; }
+  .st-failed { background:#ffdad6; color:#93000a; }
+  .login-row summary { list-style:none; cursor:pointer; }
+  .login-row summary::-webkit-details-marker { display:none; }
+  .login-row[open] .login-caret { transform:rotate(180deg); }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:.2rem 1rem; font-size:.75rem; }
+  .kv dt { color:rgba(87,65,69,.7); }
+  .kv dd { color:#1b1c1b; word-break:break-word; }
   dialog { border:none; padding:0; background:transparent; max-width:min(32rem, calc(100vw - 2rem)); width:100%; }
   dialog::backdrop { background:rgba(27,28,27,.3); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
 
@@ -381,6 +388,18 @@ tailwind.config = {
         <p class="text-tertiary text-xs mb-4">Tap a section to turn it on or off for that account.</p>
         <div id="team-list" class="space-y-3"></div>
       </div>
+      <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mt-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
+          <div class="flex items-center gap-3"><span class="material-symbols-outlined text-primary">policy</span><h3 class="font-serif text-xl">Login activity</h3></div>
+          <div id="login-filter" class="flex flex-wrap gap-2">
+            <button type="button" class="schip on" data-login-filter="all">All</button>
+            <button type="button" class="schip" data-login-filter="failed">Failed only</button>
+          </div>
+        </div>
+        <p id="login-summary" class="text-tertiary text-xs mb-4">Every sign-in attempt and password-reset request on this page, with the IP address, approximate location and device. Latest 200 shown.</p>
+        <div id="login-list" class="space-y-2"></div>
+        <button type="button" id="login-prune" class="btn-text mt-4">Delete entries older than 90 days</button>
+      </div>
     </section>
 
     <!-- ===== ANALYTICS TAB ===== -->
@@ -521,7 +540,7 @@ tailwind.config = {
 <dialog id="visit-dialog" style="max-width:min(40rem, calc(100vw - 2rem))">
   <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8">
     <div class="flex items-start justify-between gap-4 mb-4">
-      <div><h2 class="font-serif text-2xl text-on-background">Visit path</h2><p id="visit-meta" class="text-tertiary text-xs mt-1"></p></div>
+      <div><h2 class="font-serif text-2xl text-on-background">Visit path</h2><div id="visit-meta" class="text-tertiary text-xs mt-1"></div></div>
       <button id="visit-close" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container shrink-0" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
     </div>
     <div id="visit-body" class="max-h-[65vh] overflow-y-auto pr-1"></div>

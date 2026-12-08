@@ -20,6 +20,7 @@ Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is c
 | `js/analytics.js` | Visitor analytics on the public site (where people land, what they click, every booking step, errors) |
 | `js/admin-analytics.js` | The admin **Analytics** tab |
 | `js/admin-calendar.js` | The **Calendar** view of Appointments (month / week / day) |
+| `js/client-info.js` | IP address, approximate location and device details for visitor analytics and the admin login log |
 | `js/services-data.js` | Default services (with durations), categories, reward rules, opening hours |
 | `firestore.rules` | Security rules: **put your admin email(s) here** |
 | `firebase.json` | Firebase CLI config (rules, hosting, emulators) |
@@ -124,15 +125,22 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - **Booking attempts**: every booked, failed and given-up booking. Click one to see that visitor's full path, step by step with timings.
   - Where visitors come from (Google, Facebook, direct, `utm_source` links), sections reached, clicks (Call, Map, Book…), devices, landing page and busiest hours.
   - Click any problem, source or number to list just those visits. No names, phones or emails are stored in analytics.
+  - Each visit also records the visitor's **IP address, approximate location** (city, region, country, internet provider) and **device details** (browser, OS, phone model where available, screen, language, time zone). Open a visit and expand **Visitor details** to see them. The IP lookup goes through [ipapi.co](https://ipapi.co) (free up to ~1,000 lookups a day), with [ipify](https://www.ipify.org) as a fallback that gives the IP only. Ad blockers sometimes block these lookups, so some visits have no IP.
   - Your own visits aren't counted: once you sign in to admin in a browser, that browser is ignored. **Delete visits older than 90 days** keeps the database small.
 - **Team** (super admin only): add staff accounts and choose which sections each one sees: Appointments, Rewards, Services & Prices, Analytics, Settings.
   - **Add a staff account**: enter their email and a password to create their login (or leave the password empty if the login already exists), pick sections, and click **Add account**.
   - Tap a section on an account to turn it on or off. It changes on their screen right away, and the database rules enforce it too, so hidden sections can't be reached another way.
   - **Reset password** emails them a link to choose a new password. **Remove** takes away all access.
   - A login with no sections can sign in but sees only a "No access yet" message.
+  - **Login activity**: every sign-in attempt on the admin page (successful or failed, with the reason) and every password-reset request, with the IP address, approximate location and device. **Failed only** filters the list, and the count of failed attempts in the last 24 hours shows at the top. Tap an entry for full details. **Delete entries older than 90 days** clears old ones.
+  - Anyone can add a *failed* entry (the person trying isn't signed in yet), so treat the list as a guide, not proof. A *successful* sign-in can only be recorded by that account itself.
 - **Settings**: booking capacity, **notification emails** (who gets new booking requests; empty = the list in the email script), plus reward rules (punch-card size and reward, points per $1, and points needed to redeem with their $ value).
 
-> **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics) and `private` (notification emails). Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
+> **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics, now with IP/location/device fields), `logins` (login activity) and `private` (notification emails). Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
+
+## Privacy
+
+IP addresses and device details count as personal data in many places (e.g. GDPR in the EU/UK, CCPA in California). If you keep this logging on, mention it in a privacy notice on the website (what's collected, why, and how long it's kept). The 90-day delete buttons in **Analytics** and **Team → Login activity** help with that.
 
 ## Local testing with the emulator (optional)
 
