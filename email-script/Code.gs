@@ -11,14 +11,34 @@
 
 // ===================== SETTINGS =====================
 const PROJECT_ID  = 'new-special-eyebrows';           // Firebase project id
-const OWNER_EMAIL = 'YOUR_SALON_EMAIL@gmail.com';     // where new-request alerts go
+// Where new-request alerts go. The list saved in admin → Settings → Notifications
+// is used when it has any addresses; this list is the fallback.
+const OWNER_EMAILS = [
+  'adhikary.prabhat2022@gmail.com',
+  'kshitijsubscribe@gmail.com',
+];
 const BUSINESS    = 'New Special Eyebrows & Beauty';
 const PHONE       = '804-882-2942';
 const ADMIN_URL   = '';                               // optional, e.g. https://yoursite.com/admin.html
 // ====================================================
 
-const DOC_URL = (id) =>
-  `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/appointments/${id}`;
+const DB_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+const DOC_URL = (id) => `${DB_URL}/appointments/${id}`;
+
+/** Owner inboxes as a comma-separated list (MailApp accepts that). */
+function ownerEmail() {
+  try {
+    const res = UrlFetchApp.fetch(DB_URL + '/private/notifications', { headers: authHeaders(), muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) {
+      const list = (fromFields(JSON.parse(res.getContentText()).fields || {}).ownerEmails || [])
+        .filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(x)));
+      if (list.length) return list.join(',');
+    }
+  } catch (err) {
+    console.warn('Could not read notification settings; using OWNER_EMAILS.', err);
+  }
+  return OWNER_EMAILS.join(',');
+}
 
 function doPost(e) {
   let out;
@@ -66,6 +86,7 @@ function handle(type, id) {
 // ---------------- emails ----------------
 
 function sendNewRequest(a) {
+  const OWNER_EMAIL = ownerEmail();
   const when = longDate(a.date) + ', ' + a.timeLabel;
   const rows = [
     ['When', when],
@@ -100,6 +121,7 @@ function sendNewRequest(a) {
 }
 
 function sendStatus(a) {
+  const OWNER_EMAIL = ownerEmail();
   const when = longDate(a.date) + ', ' + a.timeLabel;
   const confirmed = a.status === 'accepted';
   const title = confirmed ? 'Your appointment is confirmed' : a.status === 'cancelled' ? 'Your appointment was cancelled' : 'We couldn\'t take your booking';
@@ -190,5 +212,6 @@ function testSetup() {
     `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/settings`,
     { headers: authHeaders(), muteHttpExceptions: true });
   console.log('Firestore access:', res.getResponseCode() === 200 ? 'OK' : res.getResponseCode() + ' ' + res.getContentText());
+  console.log('Booking alerts go to:', ownerEmail());
   console.log('Emails left today:', MailApp.getRemainingDailyQuota());
 }

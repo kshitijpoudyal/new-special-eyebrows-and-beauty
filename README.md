@@ -17,6 +17,8 @@ Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is c
 | `js/firebase-config.js` | **Paste your Firebase web config here** |
 | `js/email-config.js` | **Paste your email script URL here** (booking + accept/decline emails) |
 | `email-script/` | Free email sender (Google Apps Script + Gmail): copy into script.google.com |
+| `js/analytics.js` | Visitor analytics on the public site (where people land, what they click, every booking step, errors) |
+| `js/admin-analytics.js` | The admin **Analytics** tab |
 | `js/services-data.js` | Default services (with durations), categories, reward rules, opening hours |
 | `firestore.rules` | Security rules: **put your admin email(s) here** |
 | `firebase.json` | Firebase CLI config (rules, hosting, emulators) |
@@ -64,7 +66,7 @@ The website only sends the booking's ID. The script looks the booking up in Fire
 **Setup (about 5 minutes):**
 1. Sign in to <https://script.google.com> with **the same Google account that owns the Firebase project** and click **New project**.
 2. Replace the contents of `Code.gs` with `email-script/Code.gs` from this repo.
-   At the top, set `OWNER_EMAIL` to the inbox that should receive new requests. Optionally set `ADMIN_URL`.
+   At the top, `OWNER_EMAILS` is the fallback list of inboxes that receive new requests. You can change who gets them anytime in **admin → Settings → Notifications** without touching the script. Optionally set `ADMIN_URL`.
 3. Click ⚙ **Project Settings** and tick **Show "appsscript.json" manifest file in editor**.
    Then back in the editor, replace `appsscript.json` with `email-script/appsscript.json`.
 4. Select the `testSetup` function and click **▶ Run**. Allow the permissions it asks for: Gmail sending, external requests and Firestore.
@@ -101,9 +103,17 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - Every action is saved in the member's *Recent activity*.
 - **Services & Prices**: edit a row (name, category, price, **duration**) and click **Save changes**. Use the **Live** checkbox to hide or show a service, the arrows to reorder, and the bin icon to delete.
   Luxe Facial, Brow Tint and Basic Henna have their own cards on the website. Any new service outside Threading appears under **More Services**.
-- **Settings**: booking capacity, plus reward rules (punch-card size and reward, points per $1, and points needed to redeem with their $ value).
+- **Analytics**: what visitors do on the website (Today / 7 / 30 / 90 days).
+  - **Booking funnel**: how many visitors open booking, choose services, pick a time, enter details, send, and get a saved booking, with the drop-off at each step.
+  - **Where people get stuck**: tapping Continue before a step is complete (and what was missing), days with no times left, a time taken by someone else, slow steps (2+ minutes), closing the form part-way, and "rage clicks" (tapping something over and over).
+  - **Errors**: problems in visitors' browsers (script errors, failed saves, images that didn't load).
+  - **Booking attempts**: every booked, failed and given-up booking. Click one to see that visitor's full path, step by step with timings.
+  - Where visitors come from (Google, Facebook, direct, `utm_source` links), sections reached, clicks (Call, Map, Book…), devices, landing page and busiest hours.
+  - Click any problem, source or number to list just those visits. No names, phones or emails are stored in analytics.
+  - Your own visits aren't counted: once you sign in to admin in a browser, that browser is ignored. **Delete visits older than 90 days** keeps the database small.
+- **Settings**: booking capacity, **notification emails** (who gets new booking requests; empty = the list in the email script), plus reward rules (punch-card size and reward, points per $1, and points needed to redeem with their $ value).
 
-> **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments` and `slots`. Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
+> **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics) and `private` (notification emails). Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
 
 ## Local testing with the emulator (optional)
 

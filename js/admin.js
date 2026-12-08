@@ -7,6 +7,7 @@ import {
   getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut,
   onAuthStateChanged, sendPasswordResetEmail,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { initAnalytics, showAnalytics, resetAnalytics } from './admin-analytics.js';
 
 const $ = (id) => document.getElementById(id);
 const CATS = window.SERVICE_CATEGORIES;
@@ -99,8 +100,11 @@ onAuthStateChanged(auth, (user) => {
   if (unsubHistory) { unsubHistory(); unsubHistory = null; }
   $('login-view').hidden = !!user;
   $('app-view').hidden = !user;
-  if (!user) { members = []; services = []; appointments = []; selectedId = null; return; }
+  if (!user) { members = []; services = []; appointments = []; selectedId = null; resetAnalytics(); return; }
   $('user-email').textContent = user.email;
+  // Staff visits to the public site shouldn't count in Analytics (see js/analytics.js).
+  try { localStorage.setItem('nsb-staff', '1'); } catch (_) {}
+  if (!$('tab-analytics').hidden) showAnalytics(true);
   startListeners();
 });
 
@@ -124,6 +128,10 @@ function startListeners() {
     booking = { ...window.DEFAULT_BOOKING, ...(snap.exists() ? snap.data() : {}) };
     $('set-capacity').value = booking.capacity;
   }, onErr));
+  // Admin-only doc (not under /settings, which is public) read by the email script.
+  unsubs.push(onSnapshot(doc(db, 'private', 'notifications'), (snap) => {
+    $('set-owner-emails').value = ((snap.exists() && snap.data().ownerEmails) || []).join('\n');
+  }, onErr));
   unsubs.push(onSnapshot(doc(db, 'settings', 'rewards'), (snap) => {
     rules = { ...window.DEFAULT_REWARDS, ...(snap.exists() ? snap.data() : {}) };
     fillSettings(); renderDetail();
@@ -133,8 +141,14 @@ function startListeners() {
 // ---------- tabs ----------
 function showTab(name) {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.tab === name));
-  ['appointments', 'rewards', 'services', 'settings'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
+  ['appointments', 'rewards', 'services', 'analytics', 'settings'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
+  if (name === 'analytics') showAnalytics();
 }
+initAnalytics({
+  db, toast,
+  serviceName: (id) => services.find((s) => s.id === id)?.name || (window.DEFAULT_SERVICES || []).find((s) => s.id === id)?.name || id,
+  appointments: () => appointments,
+});
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
 
 // =====================================================================
@@ -778,5 +792,18 @@ $('booking-form').addEventListener('submit', async (e) => {
   await busy(e.submitter || $('booking-form').querySelector('button'), async () => {
     await setDoc(doc(db, 'settings', 'booking'), { capacity });
     toast(`Saved — up to ${capacity} customer${capacity > 1 ? 's' : ''} at the same time.`);
+  });
+});
+
+$('notify-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const list = [...new Set($('set-owner-emails').value.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  const bad = list.filter((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (bad.length) return toast(`Not a valid email: ${bad.join(', ')}`, true);
+  if (list.length > 10) return toast('Use at most 10 emails.', true);
+  await busy(e.submitter || $('notify-form').querySelector('button'), async () => {
+    await setDoc(doc(db, 'private', 'notifications'), { ownerEmails: list });
+    toast(list.length ? `Saved — new requests go to ${list.length} email${list.length > 1 ? 's' : ''}.`
+      : 'Saved — using the emails set in the email script.');
   });
 });

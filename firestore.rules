@@ -53,6 +53,33 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // Visitor analytics (js/analytics.js): one doc per website visit, no
+    // personal info. Visitors can only write their own visit doc (random id);
+    // only admins can read or delete them.
+    match /visits/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if id.matches('^[a-z0-9]{20}$') && validVisit(request.resource.data);
+      allow update: if validVisit(request.resource.data)
+        && request.resource.data.vid == resource.data.vid
+        && request.resource.data.start == resource.data.start;
+    }
+    function validVisit(d) {
+      return d.keys().hasOnly(['id', 'vid', 'n', 'start', 'last', 'updatedAt', 'land', 'ref', 'src',
+                               'device', 'w', 'browser', 'os', 'events'])
+        && d.updatedAt == request.time
+        && d.start is int && d.last is int && d.last >= d.start
+        && d.vid is string && d.vid.size() <= 40
+        && d.land is string && d.land.size() <= 200
+        && d.ref is string && d.ref.size() <= 200
+        && d.src is string && d.src.size() <= 200
+        && d.events is list && d.events.size() <= 400;
+    }
+
+    // Private settings (e.g. who gets booking alerts): admins only.
+    match /private/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // Rewards members contain personal info: admins only.
     match /members/{id} {
       allow read, write: if isAdmin();
