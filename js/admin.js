@@ -128,6 +128,9 @@ onAuthStateChanged(auth, (user) => {
   $('user-email').textContent = user.email;
   // Staff visits to the public site shouldn't count in Analytics (see js/analytics.js).
   try { localStorage.setItem('nsb-staff', '1'); } catch (_) {}
+  // Show nothing until we know what this account may see.
+  document.querySelectorAll('.tab').forEach((t) => { t.hidden = true; });
+  document.querySelectorAll('main > section').forEach((sec) => { sec.hidden = true; });
   const email = String(user.email || '').toLowerCase();
   isSuper = email === SUPER_ADMIN;
   if (isSuper) {
@@ -934,7 +937,7 @@ $('team-list').addEventListener('click', async (e) => {
   }
   const act = e.target.closest('[data-team-act]')?.dataset.teamAct;
   if (act === 'remove') {
-    if (!confirm(`Remove ${email}'s access to the admin page?\n\nTheir login still exists (delete it in Firebase → Authentication if you want), but they won't see anything.`)) return;
+    if (!await confirmDialog({ title: 'Remove access?', message: `${email} will no longer see any admin sections. Their login still exists (delete it in Firebase → Authentication if you want).`, confirmText: 'Remove', danger: true, icon: 'person_remove' })) return;
     await busy(e.target.closest('button'), async () => { await deleteDoc(doc(db, 'access', email)); toast(`${email} removed.`); });
   } else if (act === 'reset') {
     await busy(e.target.closest('button'), async () => { await sendPasswordResetEmail(auth, email); toast(`Password reset email sent to ${email}.`); });
