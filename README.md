@@ -24,6 +24,21 @@ Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is c
 | `js/services-data.js` | Default services (with durations), categories, reward rules, opening hours |
 | `firestore.rules` | Security rules: **put your admin email(s) here** |
 | `firebase.json` | Firebase CLI config (rules, hosting, emulators) |
+| `css/tailwind.css` | Built Tailwind styles used by both pages (generated: don't edit by hand) |
+| `tailwind.config.js`, `src/tailwind.css`, `package.json` | Tailwind source and settings (colors, fonts) for `css/tailwind.css` |
+| `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | Browser tab and home-screen icons |
+
+### Rebuilding the styles
+
+The pages use a pre-built `css/tailwind.css` (not the Tailwind CDN). If you add or change Tailwind classes in
+`index.html`, `admin.html` or `js/`, rebuild it (needs Node.js) and commit the result:
+
+```bash
+npm install
+npm run build:css
+```
+
+While editing, `npm run watch:css` rebuilds automatically on every save.
 
 ## One-time setup
 
