@@ -362,7 +362,7 @@
           <div class="space-y-7 mb-10">
             <div class="flex items-start gap-5">
               <div class="w-11 h-11 bg-primary/10 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-primary" style="font-size:1.25rem">call</span></div>
-              <div><p class="text-secondary uppercase text-xs tracking-widest font-bold mb-1">Phone</p><a href="tel:8048822942" class="text-xl md:text-2xl text-on-background font-medium hover:text-primary transition-colors">804-882-2942</a></div>
+              <div><p class="text-secondary uppercase text-xs tracking-widest font-bold mb-1">Phone</p><a href="tel:8045364631" class="text-xl md:text-2xl text-on-background font-medium hover:text-primary transition-colors">804-536-4631</a></div>
             </div>
             <div class="flex items-start gap-5">
               <div class="w-11 h-11 bg-primary/10 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-primary" style="font-size:1.25rem">language</span></div>
@@ -421,7 +421,7 @@
     </div>
     <div class="flex flex-col space-y-3">
       <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-3">Visit</h4>
-      <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit" href="tel:8048822942">804-882-2942</a>
+      <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit" href="tel:8045364631">804-536-4631</a>
       <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit leading-relaxed" href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener">1420 N Parham Rd, Regency Shopping Mall<br/>Richmond, VA 23229</a>
       <p class="text-tertiary/60 text-xs mt-6">© <span id="yr">2026</span> New Special Eyebrows &amp; Beauty.</p>
       <a href="admin.html" class="text-tertiary/60 text-xs mt-2 hover:text-secondary transition-colors duration-300 w-fit">Staff Login</a>
@@ -546,7 +546,7 @@
         <!-- Error message -->
         <div id="submit-error" class="hidden mt-4 flex items-center gap-3 bg-error-container text-on-error-container rounded-xl px-4 py-3 text-sm">
           <span class="material-symbols-outlined shrink-0" style="font-size:1.1rem">error</span>
-          <span>Something went wrong sending your booking. Please call us at <a href="tel:8048822942" class="font-semibold underline">804-882-2942</a> to confirm.</span>
+          <span>Something went wrong sending your booking. Please call us at <a href="tel:8045364631" class="font-semibold underline">804-536-4631</a> to confirm.</span>
         </div>
       </div>
 
@@ -591,7 +591,7 @@
           <a id="ok-gcal" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container-lowest text-secondary font-bold text-xs uppercase tracking-wider hover:bg-secondary/5 transition-colors" style="border:1px solid rgba(119,90,25,.3)"><span class="material-symbols-outlined" style="font-size:18px">event</span>Google Calendar</a>
           <button type="button" id="ok-ics" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container-lowest text-secondary font-bold text-xs uppercase tracking-wider hover:bg-secondary/5 transition-colors" style="border:1px solid rgba(119,90,25,.3)"><span class="material-symbols-outlined" style="font-size:18px">calendar_add_on</span>Apple / Outlook</button>
           <a href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">directions</span>Directions</a>
-          <a href="tel:8048822942" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">call</span>804-882-2942</a>
+          <a href="tel:8045364631" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">call</span>804-536-4631</a>
         </div>
         <button type="button" onclick="closeModal()" class="rise gradient-btn text-white px-12 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform" style="animation-delay:1.05s">Done</button>
       </div>
@@ -1025,7 +1025,7 @@ function calTimes(b){
 }
 const CAL_LOC='New Special Eyebrows & Beauty, 1420 N Parham Rd, Regency Shopping Mall, Richmond, VA 23229';
 const calTitle=b=>'New Special Eyebrows & Beauty: '+b.chosen.map(s=>s.name).join(', ');
-const calDesc=b=>'Booking request #'+String(b.id||'').slice(0,6).toUpperCase()+' (awaiting confirmation). Questions? Call 804-882-2942.';
+const calDesc=b=>'Booking request #'+String(b.id||'').slice(0,6).toUpperCase()+' (awaiting confirmation). Questions? Call 804-536-4631.';
 function gcalUrl(b){
   const [a,z]=calTimes(b);
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(calTitle(b))+'&dates='+a+'/'+z+
