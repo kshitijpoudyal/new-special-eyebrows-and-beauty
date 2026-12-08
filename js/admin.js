@@ -8,6 +8,7 @@ import {
   onAuthStateChanged, sendPasswordResetEmail,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { initAnalytics, showAnalytics, resetAnalytics } from './admin-analytics.js';
+import { confirmDialog } from './confirm-dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const CATS = window.SERVICE_CATEGORIES;
@@ -241,9 +242,17 @@ $('appt-list').addEventListener('click', async (e) => {
   const act = btn.dataset.apptAct;
   let reason = '';
   if (act === 'reject' || act === 'cancel') {
-    const r = prompt(`${act === 'reject' ? 'Decline' : 'Cancel'} ${a.name}'s appointment on ${longDate(a.date)}, ${a.timeLabel}?\n\nOptional reason for the customer:`);
-    if (r === null) return;
-    reason = r.trim();
+    const decline = act === 'reject';
+    const r = await confirmDialog({
+      title: decline ? 'Decline appointment?' : 'Cancel appointment?',
+      message: `${a.name} · ${longDate(a.date)}, ${a.timeLabel}`,
+      confirmText: decline ? 'Decline' : 'Cancel appointment',
+      cancelText: 'Keep it',
+      danger: true,
+      fields: [{ name: 'reason', label: 'Reason for the customer', type: 'textarea', optional: true, placeholder: 'e.g. Fully booked that afternoon' }],
+    });
+    if (!r) return;
+    reason = r.reason.trim();
   }
   const status = { accept: 'accepted', reject: 'rejected', cancel: 'cancelled' }[act];
   await busy(btn, async () => {
@@ -452,23 +461,32 @@ $('member-detail').addEventListener('click', async (e) => {
   const act = btn.dataset.act;
   if (act === 'edit') openMemberDialog(m);
   if (act === 'delete') {
-    if (!confirm(`Delete ${m.name} and all of their rewards history? This can't be undone.`)) return;
+    if (!await confirmDialog({ title: 'Delete member?', message: `${m.name} and all of their rewards history will be deleted. This can't be undone.`, confirmText: 'Delete', danger: true })) return;
     await busy(btn, async () => { await deleteMember(m.id); selectMember(null); toast('Member deleted.'); });
   }
   if (act === 'redeem-points') {
-    if (!confirm(`Redeem ${rules.redeemPoints} points for ${money(rules.redeemValue)} off?`)) return;
+    if (!await confirmDialog({ title: 'Redeem points?', message: `Redeem ${rules.redeemPoints} points from ${m.name} for ${money(rules.redeemValue)} off.`, confirmText: 'Redeem', icon: 'redeem' })) return;
     await busy(btn, async () => { await redeemPoints(m.id); toast(`Redeemed — ${money(rules.redeemValue)} off.`); });
   }
   if (act === 'redeem-visit') {
-    if (!confirm(`Redeem reward: ${rules.visitRewardText}?`)) return;
+    if (!await confirmDialog({ title: 'Redeem reward?', message: `Redeem “${rules.visitRewardText}” for ${m.name}.`, confirmText: 'Redeem', icon: 'redeem' })) return;
     await busy(btn, async () => { await redeemVisitReward(m.id); toast('Punch-card reward redeemed.'); });
   }
   if (act === 'adjust') {
-    const v = prompt('Add or remove points (e.g. 25 or -10):');
-    if (v === null) return;
-    const delta = Math.trunc(Number(v));
-    if (!delta) { toast('Enter a whole number other than 0.', true); return; }
-    const note = prompt('Reason (optional):') || '';
+    const r = await confirmDialog({
+      title: 'Adjust points',
+      message: `Add or remove points for ${m.name}. Use a negative number to remove.`,
+      confirmText: 'Update points',
+      icon: 'tune',
+      fields: [
+        { name: 'points', label: 'Points', type: 'number', step: '1', inputmode: 'numeric', placeholder: 'e.g. 25 or -10' },
+        { name: 'note', label: 'Reason', optional: true },
+      ],
+      validate: (v) => (Number.isInteger(Number(v.points)) && Number(v.points) !== 0 && v.points.trim() !== '' ? '' : 'Enter a whole number other than 0.'),
+    });
+    if (!r) return;
+    const delta = Number(r.points);
+    const note = r.note.trim();
     await busy(btn, async () => { await adjustPoints(m.id, delta, note); toast('Points updated.'); });
   }
 });
@@ -698,7 +716,7 @@ $('svc-list').addEventListener('click', async (e) => {
     await busy(btn, async () => { await updateDoc(doc(db, 'services', s.id), patch); toast(`${name} saved.`); });
   }
   if (act === 'delete') {
-    if (!confirm(`Delete “${s.name}” from the menu?`)) return;
+    if (!await confirmDialog({ title: 'Delete service?', message: `“${s.name}” will be removed from the menu.`, confirmText: 'Delete', danger: true })) return;
     await busy(btn, async () => { await deleteDoc(doc(db, 'services', s.id)); toast('Service deleted.'); });
   }
   if (act === 'up' || act === 'down') {

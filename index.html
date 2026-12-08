@@ -439,7 +439,7 @@ tailwind.config = {
 
 <!-- ===== BOOKING MODAL ===== -->
 <div id="bk-modal" class="fixed inset-0 z-[100] items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="bk-title">
-  <div class="absolute inset-0 bg-on-background/30" style="backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)" onclick="closeModal()"></div>
+  <div class="absolute inset-0 bg-on-background/30" style="backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)" onclick="requestClose()"></div>
   <div id="bk-panel" class="relative w-full sm:max-w-2xl sm:mx-4 bg-surface-container-lowest rounded-t-[2rem] sm:rounded-[2rem] flex flex-col ambient-bloom" style="max-height:92vh">
 
     <!-- Header -->
@@ -448,7 +448,7 @@ tailwind.config = {
         <p id="step-lbl" class="text-secondary font-bold tracking-[0.2em] uppercase text-xs mb-0.5">Step 1 of 4</p>
         <h2 id="bk-title" class="font-serif text-xl md:text-2xl text-on-background">Choose Your Services</h2>
       </div>
-      <button onclick="closeModal()" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors shrink-0" aria-label="Close booking">
+      <button onclick="requestClose()" class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors shrink-0" aria-label="Close booking">
         <span class="material-symbols-outlined text-tertiary">close</span>
       </button>
     </div>
@@ -634,6 +634,17 @@ function openModal(pre){
   if(pre&&SVCS.some(s=>s.id===pre)) setTimeout(()=>toggleSvc(pre),60);
   sync();
 }
+// Closing mid-way (X, backdrop, Escape) asks before throwing away the customer's choices.
+async function requestClose(){
+  const m=document.getElementById('bk-modal');
+  if(!m.classList.contains('bk-open')) return;
+  if(step<5&&(sel.length||date||time)){
+    const {confirmDialog}=await import('./js/confirm-dialog.js');
+    const ok=await confirmDialog({title:'Leave booking?',message:'Your selected services and time won’t be saved.',confirmText:'Leave',cancelText:'Keep booking',danger:true,icon:'event_busy'});
+    if(!ok) return;
+  }
+  closeModal();
+}
 function closeModal(){
   const m=document.getElementById('bk-modal');
   if(!m.classList.contains('bk-open')) return;
@@ -642,7 +653,7 @@ function closeModal(){
   setTimeout(()=>{ m.style.display='none'; },280);
   document.body.style.overflow='';
 }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!document.querySelector('dialog[open]')) requestClose(); });
 
 // ---- Steps ----
 function nextStep(){
