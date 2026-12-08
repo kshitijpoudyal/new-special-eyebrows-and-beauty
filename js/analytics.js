@@ -2,7 +2,9 @@
 // VISITOR ANALYTICS (public site)
 // Records each visit as one Firestore doc `visits/{id}`: where the visitor came
 // from, which sections they reached, what they clicked, every step of the
-// booking form, and any errors. No names, phones or emails are stored here.
+// booking form, and any errors. Also the visitor's IP address, approximate
+// location / internet provider and device details (js/client-info.js).
+// No names, phones or emails are stored here.
 // Viewed in admin.html → Analytics. Loaded as a classic script in <head> so it
 // also catches errors that happen while the page is loading.
 //
@@ -77,6 +79,16 @@
 
   track('view', { p: clip(location.pathname + location.hash, 120) });
 
+  // ---------- IP address, location & device details (once per visit) ----------
+  if (!v.dev || !v.ip) {
+    import('./client-info.js').then(async (ci) => {
+      if (!v.dev) { v.dev = ci.deviceInfo(); Object.assign(v.dev, await ci.deviceExtras()); }
+      if (!v.ip) { const r = await ci.ipInfo(); if (r) { v.ip = r.ip; v.geo = r.geo; } }
+      store('nsb-visit', v);
+      schedule();
+    }).catch(() => {});
+  }
+
   // ---------- saving (Firestore) ----------
   let saver = null, timer = null, firstDirty = 0, saving = false, again = false;
   const origError = console.error.bind(console);
@@ -102,8 +114,9 @@
     saving = true; firstDirty = 0;
     try {
       const save = await getSaver();
-      const { id, vid, n, start, last, land, ref, src, device, w, browser, os, events } = v;
-      await save({ id, vid, n, start, last, land, ref, src, device, w, browser, os, events: events.slice() });
+      const { id, vid, n, start, last, land, ref, src, device, w, browser, os, events, ip, geo, dev } = v;
+      await save({ id, vid, n, start, last, land, ref, src, device, w, browser, os, events: events.slice(),
+        ...(ip ? { ip, geo: geo || {} } : {}), ...(dev ? { dev } : {}) });
     } catch (err) {
       origError('Analytics save failed:', err);            // not re-tracked, to avoid a loop
     } finally {

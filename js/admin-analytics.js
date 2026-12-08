@@ -5,6 +5,7 @@ import {
   collection, query, where, orderBy, limit, getDocs, writeBatch, doc,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { confirmDialog } from './confirm-dialog.js';
+import { placeOf } from './client-info.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -250,7 +251,7 @@ function renderAttempts() {
       <span class="w-28 shrink-0 text-xs text-tertiary">${esc(when(v.start))}</span>
       <span class="w-20 shrink-0">${outcomeChip(v)}</span>
       <span class="flex-1 min-w-0 text-sm text-on-background truncate">${attemptDetail(v)}</span>
-      <span class="hidden md:block w-40 shrink-0 text-xs text-tertiary/70 truncate">${esc(v.source)} · ${esc(v.device)}</span>
+      <span class="hidden md:block w-48 shrink-0 text-xs text-tertiary/70 truncate" title="${esc(v.ip || '')}">${esc(v.source)} · ${esc(v.device)}${v.geo?.city ? ` · ${esc(v.geo.city)}` : ''}</span>
       <span class="material-symbols-outlined text-tertiary/50 shrink-0" style="font-size:18px">chevron_right</span>
     </button>`).join('') : '<p class="text-tertiary text-sm px-3">None in this period.</p>';
 }
@@ -304,7 +305,7 @@ function renderVisits() {
       <span class="w-20 shrink-0">${outcomeChip(v)}</span>
       <span class="flex-1 min-w-0 text-sm text-on-background truncate">${esc(pathSummary(v))}</span>
       ${v.errors.length ? `<span class="material-symbols-outlined an-bad shrink-0" style="font-size:18px" title="${v.errors.length} error(s)">bug_report</span>` : ''}
-      <span class="hidden md:block w-40 shrink-0 text-xs text-tertiary/70 truncate">${esc(v.source)} · ${esc(v.device)}</span>
+      <span class="hidden md:block w-48 shrink-0 text-xs text-tertiary/70 truncate" title="${esc(v.ip || '')}">${esc(v.source)} · ${esc(v.device)}${v.geo?.city ? ` · ${esc(v.geo.city)}` : ''}</span>
       <span class="material-symbols-outlined text-tertiary/50 shrink-0" style="font-size:18px">chevron_right</span>
     </button>`).join('') + (list.length > shown ? `<button id="an-more" class="btn btn-soft mt-3 mx-3">Show more (${list.length - shown} left)</button>` : '')
     || '<p class="text-tertiary text-sm px-3">No visits.</p>';
@@ -350,12 +351,33 @@ function openVisit(id) {
     `${esc(v.device)} · ${esc(v.os || '')} · ${esc(v.browser || '')} · ${v.w}px wide`,
     v.n > 1 ? `returning visitor (visit #${v.n})` : 'first visit',
     `${dur(v.duration)} on site`,
-  ].join(' · ') + `<br>${outcomeChip(v)}`;
+  ].join(' · ') + `<br>${outcomeChip(v)}` + visitorDetails(v);
   $('visit-body').innerHTML = v.ev.map((e) => {
     const [icon, text, cls] = describe(e);
     return `<div class="an-tl ${cls || ''}"><span class="tm">+${t(e.t)}</span><span class="material-symbols-outlined" style="font-size:18px">${icon}</span><span>${text}</span></div>`;
   }).join('') + (v.ev.length >= 400 ? '<p class="text-xs text-tertiary mt-2">Long visit: only the first 400 steps were recorded.</p>' : '');
   $('visit-dialog').showModal();
+}
+
+// IP, location and device block in the visit dialog (fields from js/client-info.js).
+function visitorDetails(v) {
+  const d = v.dev || {}, g = v.geo || {};
+  const row = (k, val) => (val ? `<dt>${k}</dt><dd>${esc(val)}</dd>` : '');
+  const rows = [
+    row('IP address', v.ip),
+    row('Location', placeOf(g) + (g.postal ? ` ${g.postal}` : '')),
+    row('Internet provider', [g.isp, g.asn].filter(Boolean).join(' · ')),
+    g.lat != null ? `<dt>Map</dt><dd><a class="text-primary underline" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(g.lat + ',' + g.lon)}">Approximate area</a></dd>` : '',
+    row('Device', [d.model, d.plat, d.osv ? `OS ${d.osv}` : '', d.mobile ? 'mobile' : ''].filter(Boolean).join(' · ')),
+    row('Screen', [d.scr, d.dpr && d.dpr !== 1 ? `@${d.dpr}x` : '', d.vw ? `window ${d.vw}` : ''].filter(Boolean).join(' ')),
+    row('Language', d.lang),
+    row('Time zone', d.tz),
+    row('Hardware', [d.cores ? `${d.cores} CPU cores` : '', d.mem ? `${d.mem} GB memory` : '', d.touch ? 'touch screen' : ''].filter(Boolean).join(', ')),
+    row('Connection', d.net),
+    row('Dark mode', d.dark ? 'on' : ''),
+    row('User agent', d.ua),
+  ].join('');
+  return rows ? `<details class="mt-3"><summary class="cursor-pointer text-primary font-semibold">Visitor details</summary><dl class="kv mt-2">${rows}</dl></details>` : '';
 }
 
 // ---------- housekeeping ----------
