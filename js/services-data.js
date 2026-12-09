@@ -39,6 +39,20 @@ window.DEFAULT_BOOKING = {
   capacity: 1,             // customers that can be booked at the same time
 };
 
+// Tip choices at kiosk checkout (admin → Settings → Kiosk tips, saved in settings/tips).
+// Up to 4 percentages; `default` is pre-selected (null = "No tip"). `noTip` shows the "No tip"
+// button. Customers can also pick "Other" and type any percentage up to MAX_TIP_PERCENT.
+window.DEFAULT_TIPS = { options: [5, 10, 15, 20], default: 5, noTip: true };
+window.MAX_TIP_PERCENT = 100;
+/** Cleans a saved tips doc: up to 4 distinct percentages (0–100, ascending), default one of them or null, noTip on/off. */
+window.normalizeTips = (t) => {
+  const src = t && Array.isArray(t.options) ? t.options : window.DEFAULT_TIPS.options;
+  const options = [...new Set(src.map(Number).filter((n) => n > 0 && n <= window.MAX_TIP_PERCENT).map((n) => Math.round(n * 10) / 10))]
+    .sort((a, b) => a - b).slice(0, 4);
+  const def = t && 'default' in t ? t.default : window.DEFAULT_TIPS.default;
+  return { options, default: options.includes(Number(def)) ? Number(def) : null, noTip: !(t && t.noTip === false) };
+};
+
 // ---------------------------------------------------------------------
 // STORE HOURS
 // One source of truth for the hours shown on the website, the booking time

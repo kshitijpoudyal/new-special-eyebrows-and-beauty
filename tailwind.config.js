@@ -1,9 +1,9 @@
-// Tailwind settings for index.html and admin.html.
+// Tailwind settings for index.html, admin.html and kiosk.html.
 // After changing classes in the HTML/JS, rebuild css/tailwind.css with:
 //   npm install && npm run build:css
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./index.html', './admin.html', './js/**/*.js'],
+  content: ['./index.html', './admin.html', './kiosk.html', './js/**/*.js'],
   darkMode: "class",
   theme: {
     extend: {

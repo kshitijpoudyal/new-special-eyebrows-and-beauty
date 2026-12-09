@@ -25,12 +25,17 @@ const FEATURES = [
   ['services', 'Services & Prices'],
   ['analytics', 'Analytics'],
   ['settings', 'Settings'],
+  ['kiosk', 'Kiosk'],
 ];
+// Kiosk is for the front-desk tablet's login (kiosk.html), not an admin section.
+const NO_TAB = ['kiosk'];
 
 // ---------- helpers ----------
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => { n = Number(n) || 0; return '$' + (Number.isInteger(n) ? n : n.toFixed(2)); };
 const round2 = (n) => Math.round(n * 100) / 100;
+/** "$40 + $5 tip" for a kiosk card payment (amounts in cents). */
+const paidLabel = (p) => money((p.amount || 0) / 100) + (p.tip ? ` + ${money(p.tip / 100)} tip` : '');
 
 /** Normalizes a US phone number to 10 digits, or returns null if invalid. */
 function normPhone(v) {
@@ -205,7 +210,7 @@ function applyAccess() {
   stopData();
   members = []; appointments = [];
   startListeners();
-  const allowed = FEATURES.map(([f]) => f).filter((f) => can[f]);
+  const allowed = FEATURES.map(([f]) => f).filter((f) => can[f] && !NO_TAB.includes(f));
   if (currentTab === 'team' && isSuper) showTab('team');
   else showTab(allowed.includes(currentTab) ? currentTab : allowed[0] || 'none', true);
   renderAppointments(); renderMemberList(); renderDetail();
@@ -223,13 +228,24 @@ function startListeners() {
     renderServices(); renderDetail();
   }, onErr));
   if (can.appointments) unsubs.push(onSnapshot(query(collection(db, 'appointments'), orderBy('date')), (snap) => {
+    const before = new Map(appointments.map((a) => [a.id, a]));
     appointments = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => a.date.localeCompare(b.date) || a.startIdx - b.startIdx);
     renderAppointments();
+    // Kiosk checkouts happening right now (not on first load).
+    if (before.size) appointments.forEach((a) => {
+      const old = before.get(a.id);
+      if (!old) return;
+      if (a.payment?.status === 'paid' && old.payment?.status !== 'paid') toast(`${a.name} paid ${paidLabel(a.payment)} by card at the kiosk.`);
+      else if (a.checkoutAt && !old.checkoutAt) toast(`${a.name} is ready to pay ${money(a.total)} at the counter.`);
+    });
   }, onErr));
   unsubs.push(onSnapshot(doc(db, 'settings', 'booking'), (snap) => {
     booking = { ...window.DEFAULT_BOOKING, ...(snap.exists() ? snap.data() : {}) };
     $('set-capacity').value = booking.capacity;
+  }, onErr));
+  unsubs.push(onSnapshot(doc(db, 'settings', 'tips'), (snap) => {
+    fillTips(window.normalizeTips(snap.exists() ? snap.data() : null));
   }, onErr));
   // Store hours: shown on the website and used for booking times (public doc).
   unsubs.push(onSnapshot(doc(db, 'settings', 'hours'), (snap) => {
@@ -405,6 +421,9 @@ function apptCard(a) {
       ${member ? `<button class="appt-chip st-pending" data-member="${esc(member.id)}" title="Open rewards member"><span class="material-symbols-outlined" style="font-size:13px">loyalty</span>Rewards · ${member.points || 0} pts</button>`
         : can.rewards && digits ? `<button class="appt-chip st-browsed" data-join="1" title="Sign ${esc(a.name)} up for rewards"><span class="material-symbols-outlined" style="font-size:13px">add</span>Add to rewards</button>` : ''}
       ${a.source === 'staff' ? '<span class="appt-chip st-browsed" title="Booked by staff"><span class="material-symbols-outlined" style="font-size:13px">support_agent</span>Staff</span>' : ''}
+      ${a.source === 'kiosk' ? '<span class="appt-chip st-browsed" title="Checked in at the front-desk kiosk"><span class="material-symbols-outlined" style="font-size:13px">tablet</span>Kiosk</span>' : ''}
+      ${a.payment?.status === 'paid' ? `<span class="appt-chip st-accepted" title="Paid by card on the Square Terminal (kiosk checkout)"><span class="material-symbols-outlined" style="font-size:13px">credit_card</span>Paid ${esc(paidLabel(a.payment))}</span>`
+        : a.checkoutAt && a.status === 'accepted' ? '<span class="appt-chip st-pending" title="Checked out at the kiosk to pay at the counter"><span class="material-symbols-outlined" style="font-size:13px">point_of_sale</span>Ready to pay</span>' : ''}
     </div>
     <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
       <a class="text-tertiary hover:text-primary" href="tel:${esc(a.phone)}"><span class="material-symbols-outlined" style="font-size:16px">call</span> ${esc(digits ? fmtPhone(digits) : a.phone)}</a>
@@ -1198,6 +1217,51 @@ $('booking-form').addEventListener('submit', async (e) => {
   await busy(e.submitter || $('booking-form').querySelector('button'), async () => {
     await setDoc(doc(db, 'settings', 'booking'), { capacity });
     toast(`Saved — up to ${capacity} customer${capacity > 1 ? 's' : ''} at the same time.`);
+  });
+});
+
+// ---------- Kiosk tips ----------
+// Up to 4 tip percentages for kiosk card checkout, one of them (or none) pre-selected.
+const pctLabel = (n) => `${n}%`;
+function fillTips(t) {
+  const vals = [...t.options, '', '', '', ''].slice(0, 4);
+  $('tips-rows').innerHTML = vals.map((v, i) => `
+    <div class="rounded-2xl bg-surface-container-low p-4">
+      <label class="e-label mb-1 block" for="tip-${i}">Tip ${i + 1}</label>
+      <div class="flex items-baseline gap-1"><input id="tip-${i}" class="e-input" type="number" min="1" max="100" step="0.5" inputmode="decimal" value="${v}" placeholder="—"/><span class="text-tertiary">%</span></div>
+      <label class="flex items-center gap-2 text-xs text-tertiary mt-3"><input type="radio" name="tip-default" value="${i}" class="text-primary focus:ring-primary" ${v !== '' && v === t.default ? 'checked' : ''}/> Default</label>
+    </div>`).join('');
+  document.querySelector('[name=tip-default][value=none]').checked = t.default === null;
+  $('tip-show-none').checked = t.noTip;
+  syncNoTip();
+  const buttons = [...(t.noTip ? ['No tip'] : []), ...t.options.map(pctLabel), 'Other'];
+  $('tips-summary').textContent = `Kiosk shows: ${buttons.join(' · ')}${t.default !== null ? ` (default ${pctLabel(t.default)})` : ' (no tip selected by default)'}`;
+}
+/** "No tip selected by default" only makes sense while the No tip button is shown. */
+function syncNoTip() {
+  const show = $('tip-show-none').checked, none = document.querySelector('[name=tip-default][value=none]');
+  $('tip-none-default-wrap').classList.toggle('opacity-40', !show);
+  none.disabled = !show;
+  if (!show && none.checked) none.checked = false;
+}
+$('tip-show-none').addEventListener('change', syncNoTip);
+$('tips-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const raw = [0, 1, 2, 3].map((i) => $(`tip-${i}`).value.trim());
+  const nums = raw.map((v) => (v === '' ? null : Math.round(Number(v) * 10) / 10));
+  if (nums.some((n) => n !== null && !(n > 0 && n <= 100))) return toast('Each tip must be a percentage from 1 to 100.', true);
+  const options = nums.filter((n) => n !== null);
+  if (new Set(options).size !== options.length) return toast('Each tip percentage can only be used once.', true);
+  const picked = document.querySelector('[name=tip-default]:checked')?.value;
+  const def = picked === undefined || picked === 'none' ? null : nums[Number(picked)];
+  if (picked !== undefined && picked !== 'none' && def === null) return toast('The default tip box is empty. Pick another default or fill it in.', true);
+  const noTip = $('tip-show-none').checked;
+  if (!noTip && !options.length) return toast('Add at least one tip, or show the No tip button.', true);
+  if (!noTip && def === null) return toast('Without a No tip button, pick one of the tips as the default.', true);
+  const tips = { options: [...options].sort((a, b) => a - b), default: def, noTip };
+  await busy(e.submitter || $('tips-form').querySelector('[type=submit]'), async () => {
+    await setDoc(doc(db, 'settings', 'tips'), { ...tips, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.email || null });
+    toast('Kiosk tips saved.');
   });
 });
 
