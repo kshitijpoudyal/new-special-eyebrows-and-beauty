@@ -34,8 +34,9 @@ const NO_TAB = ['kiosk'];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => { n = Number(n) || 0; return '$' + (Number.isInteger(n) ? n : n.toFixed(2)); };
 const round2 = (n) => Math.round(n * 100) / 100;
-/** "$40 + $5 tip" for a kiosk card payment (amounts in cents). */
+/** "$40 + $5 tip" for a kiosk payment (amounts in cents). */
 const paidLabel = (p) => money((p.amount || 0) / 100) + (p.tip ? ` + ${money(p.tip / 100)} tip` : '');
+const paidHow = (p) => (p.method === 'cash' ? 'cash' : 'card');
 
 /** Normalizes a US phone number to 10 digits, or returns null if invalid. */
 function normPhone(v) {
@@ -236,7 +237,10 @@ function startListeners() {
     if (before.size) appointments.forEach((a) => {
       const old = before.get(a.id);
       if (!old) return;
-      if (a.payment?.status === 'paid' && old.payment?.status !== 'paid') toast(`${a.name} paid ${paidLabel(a.payment)} by card at the kiosk.`);
+      if (a.payment?.status === 'paid' && old.payment?.status !== 'paid') toast(a.payment.method === 'cash'
+        ? `${a.name} says they paid ${paidLabel(a.payment)} in cash at the kiosk. Please check you have it.`
+        : `${a.name} paid ${paidLabel(a.payment)} by card at the kiosk.`);
+      else if (a.arrivedAt && !old.arrivedAt) toast(`${a.name} has arrived for ${a.timeLabel}${a.status === 'pending' ? ' (request still pending)' : ''}.`);
       else if (a.checkoutAt && !old.checkoutAt) toast(`${a.name} is ready to pay ${money(a.total)} at the counter.`);
     });
   }, onErr));
@@ -261,6 +265,11 @@ function startListeners() {
     socialSaved = snap.exists();
     social = window.normalizeSocial(snap.exists() ? snap.data() : null);
     fillSocial();
+  }, onErr));
+  // Reviews for the website carousel (admin-managed; visitors read only the visible ones).
+  if (can.settings) unsubs.push(onSnapshot(collection(db, 'reviews'), (snap) => {
+    reviews = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderReviewsAdmin();
   }, onErr));
   // Admin-only doc (not under /settings, which is public) read by the email script.
   if (can.settings) unsubs.push(onSnapshot(doc(db, 'private', 'notifications'), (snap) => {
@@ -315,7 +324,7 @@ $('appt-filters').addEventListener('click', (e) => {
 $('appt-search').addEventListener('input', () => renderAppointments());
 
 // List ↔ Calendar
-let apptView = (() => { try { return localStorage.getItem('nsb-appt-view') || 'list'; } catch (_) { return 'list'; } })();
+let apptView = (() => { try { return localStorage.getItem('nsb-appt-view') || 'calendar'; } catch (_) { return 'calendar'; } })();
 function setApptView(v) {
   apptView = v;
   try { localStorage.setItem('nsb-appt-view', v); } catch (_) {}
@@ -439,7 +448,8 @@ function apptCard(a) {
         : can.rewards && digits ? `<button class="appt-chip st-browsed" data-join="1" title="Sign ${esc(a.name)} up for rewards"><span class="material-symbols-outlined" style="font-size:13px">add</span>Add to rewards</button>` : ''}
       ${a.source === 'staff' ? '<span class="appt-chip st-browsed" title="Booked by staff"><span class="material-symbols-outlined" style="font-size:13px">support_agent</span>Staff</span>' : ''}
       ${a.source === 'kiosk' ? '<span class="appt-chip st-browsed" title="Checked in at the front-desk kiosk"><span class="material-symbols-outlined" style="font-size:13px">tablet</span>Kiosk</span>' : ''}
-      ${a.payment?.status === 'paid' ? `<span class="appt-chip st-accepted" title="Paid by card on the Square Terminal (kiosk checkout)"><span class="material-symbols-outlined" style="font-size:13px">credit_card</span>Paid ${esc(paidLabel(a.payment))}</span>`
+      ${a.arrivedAt && a.source !== 'kiosk' && a.payment?.status !== 'paid' ? `<span class="appt-chip st-browsed" title="Checked in at the front-desk kiosk"><span class="material-symbols-outlined" style="font-size:13px">how_to_reg</span>Arrived ${esc(a.arrivedAt.toDate ? a.arrivedAt.toDate().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: window.SALON_TZ }) : '')}</span>` : ''}
+      ${a.payment?.status === 'paid' ? `<span class="appt-chip st-accepted" title="${paidHow(a.payment) === 'cash' ? 'Paid in cash, confirmed by the customer at the kiosk' : 'Paid by card on the Square Terminal (kiosk checkout)'}"><span class="material-symbols-outlined" style="font-size:13px">${paidHow(a.payment) === 'cash' ? 'payments' : 'credit_card'}</span>Paid ${esc(paidLabel(a.payment))} ${paidHow(a.payment)}</span>`
         : a.checkoutAt && a.status === 'accepted' ? '<span class="appt-chip st-pending" title="Checked out at the kiosk to pay at the counter"><span class="material-symbols-outlined" style="font-size:13px">point_of_sale</span>Ready to pay</span>' : ''}
     </div>
     <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -502,7 +512,20 @@ async function onApptClick(e) {
   const status = { accept: 'accepted', reject: 'rejected', cancel: 'cancelled' }[act];
   await busy(btn, async () => {
     const b = writeBatch(db);
-    b.update(doc(db, 'appointments', a.id), { status, decidedAt: serverTimestamp(), ...(reason ? { reason } : {}) });
+    // Requests don't block time on the website; accepting one claims it now.
+    let claimed = null;
+    if (status === 'accepted' && !(a.slotIds || []).length) {
+      claimed = await claimSeats(a.date, a.startIdx, a.slotCount || 1);
+      if (!claimed) {
+        toast(`${a.timeLabel} on ${longDate(a.date)} is already fully booked. Decline this request, or call ${a.name} to pick another time.`, true);
+        return;
+      }
+      claimed.forEach((x) => b.set(doc(db, 'slots', x.id), { date: a.date, idx: x.idx, seat: x.seat, appt: a.id }));
+    }
+    b.update(doc(db, 'appointments', a.id), {
+      status, decidedAt: serverTimestamp(), ...(reason ? { reason } : {}),
+      ...(claimed && { slotIds: claimed.map((x) => x.id) }),
+    });
     // Declined/cancelled bookings free up their time on the website.
     if (status !== 'accepted') (a.slotIds || []).forEach((id) => b.delete(doc(db, 'slots', id)));
     await b.commit();
@@ -513,6 +536,20 @@ async function onApptClick(e) {
       : sent === 'failed' ? `${what}, but the email failed — please call or text ${a.name}.`
       : `${what}. ${a.email ? 'Email isn’t set up' : 'No email on file'} — call or text ${a.name}.`, sent === 'failed');
   });
+}
+/** Free seats for count slots from idx on date, or null if any of them is full. */
+async function claimSeats(date, idx, count) {
+  const snap = await getDocs(query(collection(db, 'slots'), where('date', '==', date)));
+  const seats = {};
+  snap.docs.forEach((d) => { const x = d.data(); (seats[x.idx] ||= new Set()).add(x.seat); });
+  const capacity = Math.max(1, Number(booking.capacity) || 1), out = [];
+  for (let j = idx; j < idx + count; j++) {
+    let seat = -1;
+    for (let k = 0; k < capacity; k++) if (!(seats[j] || new Set()).has(k)) { seat = k; break; }
+    if (seat < 0) return null;
+    out.push({ id: `${date}_${j}_${seat}`, idx: j, seat });
+  }
+  return out;
 }
 $('appt-list').addEventListener('click', onApptClick);
 $('appt-dialog-body').addEventListener('click', onApptClick);
@@ -634,6 +671,95 @@ $('na-phone').addEventListener('input', () => {
 });
 $('na-phone').addEventListener('blur', () => { const d = normPhone($('na-phone').value); if (d) $('na-phone').value = fmtPhone(d); });
 $('na-email').addEventListener('input', () => { $('na-notify-wrap').hidden = !$('na-email').value.trim(); });
+
+// Existing customers suggested while typing a name, phone or email: everyone who has booked
+// (website, admin or kiosk) plus rewards members, one entry per phone number, newest details first.
+function knownCustomers() {
+  const byPhone = new Map();
+  const ms = (t) => t?.toMillis?.() || 0;
+  [...appointments].sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).forEach((a) => {
+    const phone = normPhone(a.phone);
+    if (!phone) return;
+    const c = byPhone.get(phone);
+    if (c) { c.bookings++; if (!c.email && a.email) c.email = a.email; return; }
+    byPhone.set(phone, { phone, name: a.name, email: a.email || '', bookings: 1, last: a.date, member: null });
+  });
+  members.forEach((m) => {
+    const c = byPhone.get(m.id) || { phone: m.id, name: m.name, email: '', bookings: 0, last: '' };
+    c.member = m;
+    if (!c.email && m.email) c.email = m.email;
+    byPhone.set(m.id, c);
+  });
+  return [...byPhone.values()];
+}
+const SUGGEST_FIELDS = { 'na-name': 'name', 'na-phone': 'phone', 'na-email': 'email' };
+let suggestions = [], suggestAt = -1, suggestBox = null, escClosedSuggest = false;
+function closeSuggest() { suggestBox?.remove(); suggestBox = null; suggestions = []; suggestAt = -1; }
+function mark(text, q) {
+  const i = q ? String(text).toLowerCase().indexOf(q) : -1;
+  return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+}
+function showSuggest(input) {
+  const field = SUGGEST_FIELDS[input.id];
+  const raw = input.value.trim().toLowerCase();
+  const q = field === 'phone' ? raw.replace(/\D/g, '') : raw;
+  closeSuggest();
+  if (q.length < (field === 'phone' ? 3 : 2)) return;
+  const hay = (c) => (field === 'phone' ? c.phone : String(c[field] || '').toLowerCase());
+  const typedPhone = normPhone($('na-phone').value);
+  suggestions = knownCustomers()
+    .filter((c) => hay(c).includes(q) && !(field === 'phone' && c.phone === typedPhone && $('na-name').value.trim()))
+    .sort((a, b) => (hay(b).startsWith(q) - hay(a).startsWith(q)) || String(b.last).localeCompare(String(a.last)))
+    .slice(0, 6);
+  if (!suggestions.length) return;
+  suggestBox = document.createElement('div');
+  suggestBox.className = 'sugg';
+  suggestBox.setAttribute('role', 'listbox');
+  suggestBox.innerHTML = suggestions.map((c, i) => `
+    <button type="button" role="option" data-i="${i}">
+      <span class="material-symbols-outlined text-primary/60" style="font-size:20px">person</span>
+      <span class="who"><b>${mark(c.name, field === 'name' ? q : '')}</b>
+        <span>${field === 'phone' ? mark(c.phone, q) : esc(fmtPhone(c.phone))}${c.email ? ' · ' + mark(c.email, field === 'email' ? q : '') : ''}</span></span>
+      <span class="tag">${c.member ? `★ ${c.member.points || 0} pts` : `${c.bookings} booking${c.bookings === 1 ? '' : 's'}`}</span>
+    </button>`).join('');
+  input.parentElement.appendChild(suggestBox);
+}
+function pickSuggest(i) {
+  const c = suggestions[i];
+  if (!c) return;
+  $('na-name').value = c.name;
+  $('na-phone').value = fmtPhone(c.phone);
+  $('na-email').value = c.email || '';
+  $('na-phone').dispatchEvent(new Event('input'));   // rewards tag
+  $('na-email').dispatchEvent(new Event('input'));   // "Email confirmation" option
+  closeSuggest();                                    // (those events re-open the list)
+}
+function moveSuggest(d) {
+  if (!suggestBox) return;
+  suggestAt = (suggestAt + d + suggestions.length) % suggestions.length;
+  suggestBox.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', i === suggestAt); b.setAttribute('aria-selected', String(i === suggestAt)); });
+  suggestBox.querySelectorAll('button')[suggestAt]?.scrollIntoView({ block: 'nearest' });
+}
+Object.keys(SUGGEST_FIELDS).forEach((id) => {
+  const input = $(id);
+  input.setAttribute('aria-autocomplete', 'list');
+  input.addEventListener('input', () => showSuggest(input));
+  input.addEventListener('focus', () => { if (input.value.trim()) showSuggest(input); });
+  input.addEventListener('blur', () => setTimeout(closeSuggest, 120));
+  input.addEventListener('keydown', (e) => {
+    if (!suggestBox) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveSuggest(e.key === 'ArrowDown' ? 1 : -1); }
+    else if (e.key === 'Enter' && suggestAt >= 0) { e.preventDefault(); pickSuggest(suggestAt); }
+    else if (e.key === 'Escape') { escClosedSuggest = true; closeSuggest(); }
+  });
+});
+// Escape that closed the list shouldn't also close the dialog (the dialog's own "cancel" comes next).
+$('new-appt-dialog').addEventListener('cancel', (e) => { if (escClosedSuggest) e.preventDefault(); escClosedSuggest = false; });
+// mousedown, not click, so the pick happens before the input's blur closes the list.
+$('new-appt-dialog').addEventListener('mousedown', (e) => {
+  const b = e.target.closest('.sugg [data-i]');
+  if (b) { e.preventDefault(); pickSuggest(Number(b.dataset.i)); }
+});
 
 $('new-appt-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -848,6 +974,7 @@ function renderHistory() {
     redeem_visit: () => 'Redeemed punch-card reward',
     adjust: () => 'Points adjusted',
     signup: () => 'Joined rewards',
+    rename: () => 'Name changed',
   };
   el.innerHTML = historyItems.length ? `<div class="space-y-3">${historyItems.map((h) => `
     <div class="flex items-start justify-between gap-4 pb-3" style="border-bottom:1px solid rgba(221,191,196,.2)">
@@ -1281,6 +1408,154 @@ $('tips-form').addEventListener('submit', async (e) => {
     toast('Kiosk tips saved.');
   });
 });
+
+// ---------- Reviews (website carousel) ----------
+// Visible reviews show on the website in `order`, up to MAX_SHOWN_REVIEWS. Every change saves at once.
+let reviews = [];
+const MAX_REVIEWS = window.MAX_SHOWN_REVIEWS;
+const shownReviews = () => reviews.filter((r) => r.visible).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+const hiddenReviews = () => reviews.filter((r) => !r.visible).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+const starRow = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+function reviewRow(r, i, shown, count) {
+  return `<div class="rv-row${shown ? '' : ' off'}" data-rv="${esc(r.id)}">
+    ${shown ? `<span class="rv-handle material-symbols-outlined" data-drag title="Drag to move" aria-hidden="true">drag_indicator</span><span class="rv-num">${i + 1}</span>` : ''}
+    <div class="rv-body">
+      <p class="text-sm"><b class="text-on-background">${esc(r.name)}</b> <span class="text-secondary" aria-label="${r.rating} stars">${starRow(r.rating)}</span>${r.label ? ` <span class="text-xs text-tertiary/70 uppercase tracking-wider">· ${esc(r.label)}</span>` : ''}</p>
+      <p class="rv-text">${esc(r.text)}</p>
+    </div>
+    <div class="flex items-center shrink-0">
+      ${shown ? `<button type="button" class="rv-icon" data-rv-act="up" aria-label="Move ${esc(r.name)} up" ${i === 0 ? 'disabled' : ''}><span class="material-symbols-outlined" style="font-size:18px">arrow_upward</span></button>
+      <button type="button" class="rv-icon" data-rv-act="down" aria-label="Move ${esc(r.name)} down" ${i === count - 1 ? 'disabled' : ''}><span class="material-symbols-outlined" style="font-size:18px">arrow_downward</span></button>` : ''}
+      <button type="button" class="rv-icon" data-rv-act="toggle" title="${shown ? 'Hide from the website' : 'Show on the website'}" aria-label="${shown ? 'Hide' : 'Show'} ${esc(r.name)}"><span class="material-symbols-outlined" style="font-size:18px">${shown ? 'visibility_off' : 'visibility'}</span></button>
+      <button type="button" class="rv-icon" data-rv-act="edit" aria-label="Edit ${esc(r.name)}"><span class="material-symbols-outlined" style="font-size:18px">edit</span></button>
+      <button type="button" class="rv-icon" data-rv-act="delete" aria-label="Delete ${esc(r.name)}"><span class="material-symbols-outlined" style="font-size:18px">delete</span></button>
+    </div>
+  </div>`;
+}
+function renderReviewsAdmin() {
+  const shown = shownReviews(), hidden = hiddenReviews();
+  $('rv-admin').innerHTML = !reviews.length
+    ? `<div class="rounded-2xl bg-surface-container-low p-5 text-sm text-tertiary">
+        No reviews here yet, so the website shows its 3 built-in reviews.
+        <button type="button" id="rv-seed" class="btn btn-soft mt-3">Start with those 3 reviews</button></div>`
+    : `<p class="e-label mb-2">On the website · ${shown.length} of ${MAX_REVIEWS}</p>
+       <div id="rv-shown">${shown.length ? shown.map((r, i) => reviewRow(r, i, true, shown.length)).join('') : '<p class="text-sm text-tertiary">None shown, so the website shows its 3 built-in reviews.</p>'}</div>
+       ${hidden.length ? `<p class="e-label mt-6 mb-2">Not shown · ${hidden.length}</p><div>${hidden.map((r) => reviewRow(r, 0, false, 0)).join('')}</div>` : ''}`;
+  $('reviews-summary').textContent = shown.length
+    ? `On the website now: ${shown.length} review${shown.length > 1 ? 's' : ''}, starting with ${shown[0].name}${shown[0].name.endsWith('.') ? '' : '.'}`
+    : 'On the website now: the 3 built-in reviews.';
+}
+/** Saves the shown reviews' order (ids in website order). */
+async function saveReviewOrder(ids) {
+  const b = writeBatch(db);
+  ids.forEach((id, i) => b.update(doc(db, 'reviews', id), { order: (i + 1) * 10, updatedAt: serverTimestamp() }));
+  await b.commit();
+}
+async function reviewForm(r) {
+  return confirmDialog({
+    title: r ? 'Edit review' : 'Add review',
+    message: r ? '' : 'Copy it from your Google listing (or wherever it was left). Only use real reviews.',
+    confirmText: r ? 'Save' : 'Add review',
+    fields: [
+      { name: 'name', label: 'Name shown', value: r?.name || '', placeholder: 'e.g. Priya S.' },
+      { name: 'rating', label: 'Stars (1–5)', type: 'number', value: String(r?.rating || 5), inputmode: 'numeric', step: '1' },
+      { name: 'label', label: 'Label', value: r?.label ?? 'Google review', optional: true, placeholder: 'e.g. Google review, Monthly client' },
+      { name: 'text', label: 'Review', type: 'textarea', value: r?.text || '' },
+    ],
+    validate: (v) => {
+      if (!v.name.trim()) return 'Enter the name to show.';
+      if (v.name.trim().length > 60) return 'Keep the name under 60 characters.';
+      const n = Number(v.rating);
+      if (!Number.isInteger(n) || n < 1 || n > 5) return 'Stars must be a whole number from 1 to 5.';
+      if (v.label.trim().length > 40) return 'Keep the label under 40 characters.';
+      if (!v.text.trim()) return 'Paste the review text.';
+      if (v.text.trim().length > 1200) return 'That review is too long (1,200 characters max).';
+      return '';
+    },
+  });
+}
+const cleanReview = (v) => ({ name: v.name.trim().replace(/\s+/g, ' '), rating: Number(v.rating), label: v.label.trim(), text: v.text.trim().replace(/^[“"]|[”"]$/g, '') });
+$('rv-add').addEventListener('click', async () => {
+  const v = await reviewForm(null);
+  if (!v) return;
+  const shown = shownReviews(), visible = shown.length < MAX_REVIEWS;
+  await setDoc(doc(collection(db, 'reviews')), {
+    ...cleanReview(v), visible, order: ((shown.at(-1)?.order) || 0) + 10,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  toast(visible ? 'Review added to the end of the website list.' : `Review added. ${MAX_REVIEWS} are already shown, so it's hidden for now.`);
+});
+$('rv-admin').addEventListener('click', async (e) => {
+  if (e.target.closest('#rv-seed')) {
+    const b = writeBatch(db);
+    window.DEFAULT_REVIEWS.forEach((r, i) => b.set(doc(collection(db, 'reviews')), { ...r, visible: true, order: (i + 1) * 10, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await b.commit();
+    return toast('Added the 3 reviews from the website.');
+  }
+  const btn = e.target.closest('[data-rv-act]'); if (!btn) return;
+  const r = reviews.find((x) => x.id === btn.closest('[data-rv]').dataset.rv); if (!r) return;
+  const act = btn.dataset.rvAct;
+  const ids = shownReviews().map((x) => x.id);
+  if (act === 'up' || act === 'down') {
+    const i = ids.indexOf(r.id), j = i + (act === 'up' ? -1 : 1);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    return saveReviewOrder(ids).catch((err) => toast(errMsg(err), true));
+  }
+  if (act === 'toggle') {
+    if (!r.visible && ids.length >= MAX_REVIEWS) return toast(`The website shows up to ${MAX_REVIEWS} reviews. Hide one first.`, true);
+    const order = r.visible ? r.order : ((shownReviews().at(-1)?.order) || 0) + 10;   // shown again → at the end
+    await updateDoc(doc(db, 'reviews', r.id), { visible: !r.visible, order, updatedAt: serverTimestamp() });
+    return toast(r.visible ? `${r.name} is hidden from the website.` : `${r.name} is on the website (last).`);
+  }
+  if (act === 'edit') {
+    const v = await reviewForm(r);
+    if (!v) return;
+    await updateDoc(doc(db, 'reviews', r.id), { ...cleanReview(v), updatedAt: serverTimestamp() });
+    return toast('Review saved.');
+  }
+  if (act === 'delete') {
+    const ok = await confirmDialog({ title: 'Delete review?', message: `${r.name}: “${r.text.slice(0, 120)}${r.text.length > 120 ? '…' : ''}”`, confirmText: 'Delete', danger: true });
+    if (!ok) return;
+    await deleteDoc(doc(db, 'reviews', r.id));
+    toast('Review deleted.');
+  }
+});
+// Drag and drop by the handle (pointer events, so it works with a mouse and on touch screens).
+let rvDrag = null;
+$('rv-admin').addEventListener('pointerdown', (e) => {
+  const handle = e.target.closest('[data-drag]'); if (!handle) return;
+  const row = handle.closest('.rv-row');
+  e.preventDefault();
+  row.setPointerCapture(e.pointerId);
+  rvDrag = { row, y: e.clientY, before: shownReviews().map((x) => x.id).join() };
+  row.classList.add('dragging');
+});
+window.addEventListener('pointermove', (e) => {
+  if (!rvDrag) return;
+  const { row } = rvDrag;
+  row.style.transform = `translateY(${e.clientY - rvDrag.y}px)`;
+  const prev = row.previousElementSibling, next = row.nextElementSibling;
+  // Swap with a neighbour once the pointer passes its middle. The neighbour is what moves in the
+  // page: moving the dragged row itself would make the browser drop its pointer capture.
+  if (prev && e.clientY < prev.getBoundingClientRect().top + prev.offsetHeight / 2) {
+    row.parentNode.insertBefore(prev, row.nextSibling); rvDrag.y -= prev.offsetHeight + 8;
+  } else if (next && e.clientY > next.getBoundingClientRect().top + next.offsetHeight / 2) {
+    row.parentNode.insertBefore(next, row); rvDrag.y += next.offsetHeight + 8;
+  }
+  row.style.transform = `translateY(${e.clientY - rvDrag.y}px)`;
+});
+const endRvDrag = async () => {
+  if (!rvDrag) return;
+  const { row, before } = rvDrag;
+  rvDrag = null;
+  row.classList.remove('dragging'); row.style.transform = '';
+  const ids = [...$('rv-shown').querySelectorAll('[data-rv]')].map((x) => x.dataset.rv);
+  if (ids.join() === before) return;
+  try { await saveReviewOrder(ids); toast('Order saved. The website shows them in this order.'); }
+  catch (err) { toast(errMsg(err), true); renderReviewsAdmin(); }
+};
+window.addEventListener('pointerup', endRvDrag);
+window.addEventListener('pointercancel', endRvDrag);
 
 // ---------- Store hours ----------
 // One row per weekday (Monday first). Saved to settings/hours, which the

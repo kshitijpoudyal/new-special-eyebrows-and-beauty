@@ -1,14 +1,17 @@
 // Self check-in kiosk (kiosk.html), for a tablet at the front desk.
-// Check in: pick services → next available time (or a later one today) → name &
-// phone → booked. Bookings are saved like the website's (appointments + public
+// Check in: either "I have a booking" (tap your name on today's list → arrived) or
+// walk-in: pick services → next available time (or a later one today) → name &
+// phone → booked. Available times update live as the website or admin takes them. Bookings are saved like the website's (appointments + public
 // slots), but already accepted and marked as coming from the kiosk.
-// Check out: today's list of customers → tap your name → total → pay by card on the
-// Square Terminal (functions/index.js, simulated in the emulator) or at the counter.
+// Check out: today's list of customers → tap your name → total + tip → pay by card on the
+// Square Terminal (functions/index.js, simulated in the emulator) or with cash (confirmed on the
+// kiosk and recorded straight away for staff to check in admin).
+// The lists include online bookings, both accepted and still-pending requests.
 //
 // The tablet signs in once with a staff login that has the Kiosk section turned
 // on (admin → Team). That login can create today's kiosk bookings and read today's
-// accepted ones (the checkout list shows first name + last initial, never phones),
-// but can't see other days, pending requests or rewards members.
+// pending and accepted ones (the lists show first name + last initial, never phones),
+// but can't see other days or rewards members.
 import { app, db, useEmulator } from './firebase-config.js';
 import {
   collection, doc, getDoc, getDocs, updateDoc, onSnapshot, query, where, writeBatch, serverTimestamp,
@@ -27,7 +30,9 @@ const IDLE_RESET_MS = 110_000;
 const DONE_RESET_MS = 20_000;
 const REFRESH_MS = 60_000;
 const POLL_MS = 2_000;
-const IDLE_STEPS = ['services', 'time', 'details', 'failed', 'lookup', 'bill', 'payfail'];
+const IDLE_STEPS = ['rewards-name', 'checkin', 'arrive', 'services', 'time', 'details', 'failed', 'lookup', 'bill', 'payfail'];
+const LIST_STEPS = ['arrive', 'lookup'];            // screens showing today's live list
+const TIME_STEPS = ['time', 'details', 'booking'];  // screens that keep today's times live
 const CANCEL_MESSAGES = {
   TIMED_OUT: 'The card reader timed out.',
   BUYER_CANCELED: 'The payment was cancelled on the card reader.',
@@ -62,7 +67,8 @@ let capacity = window.DEFAULT_BOOKING.capacity;
 let occ = [];                 // today's bookings per slot index
 let dayLoaded = false;
 let step = 'loading';         // loading | setup | denied | welcome | unavailable
-                              // check in: services | time | details | booking | done | failed
+                              // check in: checkin (choice) | arrive (today's list) | arrived
+                              //   walk-in: services | time | details | booking | done | failed
                               // check out: lookup (today's list) | bill | paying | paid | payfail | counter
 let activeCat = null;
 let sel = [];                 // chosen service ids
@@ -70,11 +76,13 @@ let time = null;              // chosen slot index (0 = 9:00 AM)
 let name = '', phone = '';
 let notice = '';              // message shown on the current step
 let setupEmail = '';          // kept when a sign-in fails
+let joinRewards = false;      // walk-in ticked "Join rewards" (functions/index.js → kioskJoinRewards)
 let booked = null;
 let lastActivity = Date.now();
 let idleWarning = false;
 let doneTimer = null;
 let staffOpen = false, staffError = '';   // hidden staff menu (four-corner tap)
+let cashConfirm = false;      // "Pay with cash" confirmation open over the bill
 let bill = null;              // checkout: { id, name, timeLabel, items, total, canCard }
 let payInfo = null;           // { amount (cents), simulated } once the Terminal has the payment
 let paidInfo = null;          // { amount, tip } in cents
@@ -82,8 +90,10 @@ let tips = window.normalizeTips(null);   // admin → Settings → Kiosk tips
 let tipPct = 0;               // chosen tip % on the bill
 let tipOther = false, tipOtherText = '';   // "Other": the customer's own percentage
 let payRun = 0;               // bumps to stop an old payment's polling
-let guests = null;            // checkout list: today's unpaid accepted bookings (null = loading)
+let guests = null;            // today's pending + accepted bookings, live (null = loading)
 let guestsUnsub = null;
+let slotsUnsub = null;        // today's taken times, live while picking a time
+let arrivedInfo = null;       // { name, timeLabel, pending } after "I have a booking"
 
 const chosen = () => sel.map((id) => services.find((s) => s.id === id)).filter(Boolean);
 const total = () => Math.round(chosen().reduce((t, s) => t + (Number(s.price) || 0), 0) * 100) / 100;
@@ -134,16 +144,6 @@ async function readSeats(dateKey) {
   return seats;
 }
 
-async function loadToday() {
-  dayLoaded = false;
-  try {
-    const seats = await readSeats(today().key);
-    occ = [];
-    Object.entries(seats).forEach(([i, set]) => { occ[i] = set.size; });
-  } catch (err) { console.warn('Could not load today’s bookings', err); }
-  dayLoaded = true;
-}
-
 const slotTaken = () => Object.assign(new Error('That time was just booked.'), { code: 'slot-taken' });
 
 /** Saves an accepted kiosk booking for today and blocks its time. Same shape as the website's. */
@@ -164,7 +164,7 @@ async function book() {
     name, phone, email: null, notes: '',
     services: chosen().map((s) => ({ id: s.id, name: s.name, price: Number(s.price) || 0, duration: window.serviceMinutes(s) })),
     total: total(), duration: minutes(), date, startIdx: time, slotCount, timeLabel: rangeLabel(time),
-    slotIds: slotIds.map((x) => x.id), status: 'accepted', source: 'kiosk', createdAt: serverTimestamp(),
+    slotIds: slotIds.map((x) => x.id), status: 'accepted', source: 'kiosk', createdAt: serverTimestamp(), arrivedAt: serverTimestamp(),
   });
   slotIds.forEach((x) => b.set(doc(db, 'slots', x.id), { date, idx: x.idx, seat: x.seat, appt: ref.id }));
   try {
@@ -182,7 +182,9 @@ async function book() {
 
 // ---------- flow ----------
 function go(next) {
-  if (next !== 'lookup' && guestsUnsub) { guestsUnsub(); guestsUnsub = null; }
+  if (!LIST_STEPS.includes(next) && guestsUnsub) { guestsUnsub(); guestsUnsub = null; }
+  if (!TIME_STEPS.includes(next) && slotsUnsub) { slotsUnsub(); slotsUnsub = null; }
+  if (next !== 'bill') cashConfirm = false;
   step = next;
   lastActivity = Date.now();
   idleWarning = false;
@@ -191,18 +193,28 @@ function go(next) {
 
 function reset() {
   clearTimeout(doneTimer);
-  sel = []; time = null; name = ''; phone = ''; notice = ''; booked = null; activeCat = null;
-  bill = null; payInfo = null; paidInfo = null; payRun++;
+  sel = []; time = null; name = ''; phone = ''; notice = ''; booked = null; activeCat = null; joinRewards = false;
+  bill = null; payInfo = null; paidInfo = null; payRun++; cashConfirm = false;
   go('welcome');
   loadMenu().then(() => { if (step === 'welcome') render(); });
 }
 
-async function chooseTimeStep() {
+/** Time step, with today's taken times kept live (a booking on the website or in admin shows at once). */
+function chooseTimeStep() {
   time = null;
   dayLoaded = false;   // never offer the last customer's view of the day
   go('time');
-  await loadToday();
-  if (step === 'time') render();
+  slotsUnsub?.();
+  slotsUnsub = onSnapshot(query(collection(db, 'slots'), where('date', '==', today().key)), (snap) => {
+    occ = [];
+    snap.docs.forEach((d) => { const x = d.data(); occ[x.idx] = (occ[x.idx] || 0) + 1; });
+    dayLoaded = true;
+    if (step === 'time') render();
+  }, (err) => {
+    console.warn('Could not load today’s times', err);
+    dayLoaded = true;
+    if (step === 'time') render();
+  });
 }
 
 async function confirmBooking() {
@@ -213,9 +225,7 @@ async function confirmBooking() {
   go('booking');
   try {
     const id = await book();
-    booked = { id, range: rangeLabel(time), soon: window.slotMinutes(time) - today().mins <= 30 };
-    go('done');
-    doneTimer = setTimeout(reset, DONE_RESET_MS);
+    booked = { id, range: rangeLabel(time), soon: window.slotMinutes(time) - today().mins <= 30, rewards: null };
   } catch (err) {
     console.error('Kiosk booking failed', err);
     if (err.code === 'slot-taken') {
@@ -226,8 +236,31 @@ async function confirmBooking() {
     notice = err.code === 'permission-denied'
       ? 'This kiosk isn’t allowed to save bookings. Please ask a staff member.'
       : 'We couldn’t save your booking. Please check the internet connection or ask a staff member.';
-    go('failed');
+    return go('failed');
   }
+  if (joinRewards) return joinRewardsFor();
+  showBooked();
+}
+
+function showBooked() {
+  go('done');
+  doneTimer = setTimeout(reset, DONE_RESET_MS);
+}
+
+/** After booking: create the rewards profile, or ask before renaming an existing one. */
+async function joinRewardsFor(updateName) {
+  go('booking');
+  let r;
+  try {
+    r = await call('kioskJoinRewards', { apptId: booked.id, ...(updateName !== undefined && { updateName }) });
+  } catch (err) {
+    console.warn('kioskJoinRewards', err);
+    booked.rewards = 'error';
+    return showBooked();
+  }
+  if (r.status === 'name-mismatch') { booked.rewardsInitials = r.initials; return go('rewards-name'); }
+  booked.rewards = r.status === 'created' ? 'created' : r.status === 'renamed' ? 'renamed' : 'member';
+  showBooked();
 }
 
 // ---------- check out ----------
@@ -252,25 +285,41 @@ const refNo = (id) => String(id).slice(0, 6).toUpperCase();
 const shortName = (n) => { const w = String(n || '').trim().split(/\s+/); return w[0] + (w.length > 1 ? ' ' + w[w.length - 1][0].toUpperCase() + '.' : ''); };
 const clock = (ts) => ts?.toDate ? ts.toDate().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: window.SALON_TZ }) : '';
 
-/** Checkout list: today's accepted bookings that aren't paid yet, kept live while it's open. */
-function openCheckout() {
-  notice = ''; payRun++; guests = null;
-  go('lookup');
-  guestsUnsub = onSnapshot(
-    query(collection(db, 'appointments'), where('date', '==', today().key), where('status', '==', 'accepted')),
-    (snap) => {
-      guests = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-        .filter((a) => a.payment?.status !== 'paid')
-        .sort((a, b) => a.startIdx - b.startIdx || (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-      if (step === 'lookup') render();
-    },
-    (err) => {
-      console.error('Checkout list failed', err);
-      guests = [];
-      notice = 'We couldn’t load today’s list. Please see the front desk.';
-      if (step === 'lookup') render();
-    },
-  );
+/** Opens a list screen (arrive / lookup) on today's pending and accepted bookings, kept live. */
+function openList(next) {
+  notice = ''; payRun++;
+  if (!guestsUnsub) {
+    guests = null;
+    guestsUnsub = onSnapshot(
+      query(collection(db, 'appointments'), where('date', '==', today().key), where('status', 'in', ['accepted', 'pending'])),
+      (snap) => {
+        guests = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .filter((a) => a.payment?.status !== 'paid')
+          .sort((a, b) => a.startIdx - b.startIdx || (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+        if (LIST_STEPS.includes(step)) render();
+      },
+      (err) => {
+        console.error('Today’s list failed', err);
+        guests = [];
+        notice = 'We couldn’t load today’s list. Please see the front desk.';
+        if (LIST_STEPS.includes(step)) render();
+      },
+    );
+  }
+  go(next);
+}
+/** When someone checked in: stamped by "I have a booking", or the moment a kiosk walk-in booked. */
+const arrivedAt = (a) => a.arrivedAt || (a.source === 'kiosk' ? a.createdAt : null);
+
+/** "I have a booking": stamp arrival (staff see it in admin) and welcome them. */
+function markArrived(id) {
+  const a = guests?.find((g) => g.id === id);
+  if (!a) return;
+  arrivedInfo = { name: a.name, timeLabel: a.timeLabel, pending: a.status === 'pending' };
+  go('arrived');
+  updateDoc(doc(db, 'appointments', id), { arrivedAt: serverTimestamp() })
+    .catch((err) => console.warn('Could not mark arrived', err));
+  doneTimer = setTimeout(reset, DONE_RESET_MS);
 }
 
 function pickGuest(id) {
@@ -297,9 +346,11 @@ function refreshTipTotals() {
   document.getElementById('k-bill-tip').textContent = ok ? dollars(tip) : '—';
   document.getElementById('k-bill-tip-label').textContent = ok ? `Tip (${pct}%)` : 'Tip';
   document.getElementById('k-bill-total').textContent = dollars(cents(bill.total) + tip);
-  const pay = document.getElementById('k-pay-card');
-  pay.disabled = !ok;
-  pay.querySelector('.k-pay-amt').textContent = dollars(cents(bill.total) + tip);
+  ['k-pay-card', 'k-pay-cash'].forEach((id) => {
+    const pay = document.getElementById(id);
+    pay.disabled = !ok;
+    pay.querySelector('.k-pay-amt').textContent = dollars(cents(bill.total) + tip);
+  });
   document.getElementById('k-tip-hint').textContent = ok ? '' : `Enter a percentage from 0 to ${window.MAX_TIP_PERCENT}.`;
 }
 
@@ -326,7 +377,7 @@ async function payByCard() {
     const st = await call('kioskPayStatus', { apptId: bill.id }).catch((err) => { console.warn('kioskPayStatus', err); return null; });
     if (run !== payRun || step !== 'paying' || !st) continue;
     if (st.status === 'COMPLETED') {
-      paidInfo = { amount: st.amount, tip: st.tip || 0 };
+      paidInfo = { amount: st.amount, tip: st.tip || 0, rewards: st.rewards || null };
       go('paid');
       celebrate();
       doneTimer = setTimeout(reset, DONE_RESET_MS);
@@ -396,12 +447,53 @@ async function cancelCardPayment(btn) {
   await call('kioskPayCancel', { apptId: bill.id }).catch((err) => console.warn('kioskPayCancel', err));
 }
 
+/** "Pay with cash", after the customer confirms: recorded as paid at once (staff check it in admin). */
+async function payByCash() {
+  const pct = chosenTip();
+  if (pct === null) return;
+  cashConfirm = false; payRun++; notice = '';
+  go('paying-cash');
+  try {
+    const r = await call('kioskPayCash', { apptId: bill.id, tipPercent: pct });
+    paidInfo = { amount: r.amount, tip: r.tip || 0, rewards: r.rewards || null, cash: true };
+    go('paid');
+    celebrate();
+    doneTimer = setTimeout(reset, DONE_RESET_MS);
+  } catch (err) {
+    console.error('kioskPayCash failed', err);
+    notice = callError(err, 'We couldn’t record the payment. Please see the front desk.');
+    go('payfail');
+  }
+}
+
+/** Only when the kiosk can't price the bill (a service changed): send them to the front desk. */
 async function payAtCounter() {
   // Lets staff know in admin (Ready to pay). The screen says the same either way.
   await updateDoc(doc(db, 'appointments', bill.id), { checkoutAt: serverTimestamp() })
     .catch((err) => console.warn('Could not mark ready to pay', err));
   go('counter');
   doneTimer = setTimeout(reset, DONE_RESET_MS);
+}
+
+/** One row on today's lists: short name, tags, services, reference, check-in state and time. */
+function guestRow(a, act) {
+  const inAt = arrivedAt(a);
+  const tags = [
+    a.status === 'pending' ? '<span class="k-tag">Request</span>' : '',
+    a.checkoutAt ? '<span class="k-tag">Ready to pay</span>' : '',
+  ].join(' ');
+  return `<button class="k-guest" data-act="${act}" data-id="${esc(a.id)}">
+    <span class="k-guest-main">
+      <span class="k-guest-name">${esc(shortName(a.name))} ${tags}</span>
+      <span class="k-guest-svcs">${esc((a.services || []).map((x) => x.name).join(' · '))}</span>
+    </span>
+    <span class="k-guest-meta">
+      <span class="k-guest-ref">#${refNo(a.id)}</span>
+      <span>${inAt ? `Checked in ${clock(inAt)}` : 'Not checked in yet'}</span>
+      <span class="k-muted">${esc(a.timeLabel)}</span>
+    </span>
+    ${icon('chevron_right', 'k-muted')}
+  </button>`;
 }
 
 // ---------- screens ----------
@@ -460,7 +552,7 @@ const screens = {
         <span class="k-overline">New Special Eyebrows &amp; Beauty</span>
         <h1>Welcome in.<br><em>How can we help today?</em></h1>
         <div class="k-welcome-actions">
-          <button class="k-btn primary xl k-pulse" data-act="start">${icon('touch_app')} Touch to check in</button>
+          <button class="k-btn primary xl k-pulse" data-act="checkin">${icon('touch_app')} Touch to check in</button>
           <button class="k-btn light xl" data-act="checkout">${icon('credit_card')} Touch to check out</button>
         </div>
       </div>
@@ -544,7 +636,11 @@ const screens = {
           <input class="k-input" id="k-name" value="${esc(name)}" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Your name"></div>
         <div class="k-field"><label for="k-phone">Phone number</label>
           <input class="k-input" id="k-phone" value="${esc(phone)}" type="tel" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="(804) 555-0123"></div>
-        <p class="k-muted">We only use it to reach you about this visit.</p>
+        <label class="k-join">
+          <input type="checkbox" id="k-join" ${joinRewards ? 'checked' : ''}>
+          <span>${icon('loyalty')}<b>Join our rewards</b> · earn points and a free visit with your phone number</span>
+        </label>
+        <p class="k-muted">We only use your number for this visit and, if you join, your rewards.</p>
         <div id="k-notice">${notice ? `<div class="k-error">${esc(notice)}</div>` : ''}</div>
       </div>
       <footer class="k-footer">
@@ -556,22 +652,51 @@ const screens = {
       </footer>
     </div>`,
 
+  checkin: () => `
+    <div class="k-screen">
+      ${topBar('reset', 'Check in')}
+      <div class="k-center k-grow">
+        <h1 class="k-question">Did you book ahead?</h1>
+        <div class="k-choice">
+          <button class="k-choice-card" data-act="arrive">${icon('event_available')}<strong>I have a booking</strong><span>Booked online or by phone</span></button>
+          <button class="k-choice-card" data-act="start">${icon('directions_walk')}<strong>I’m a walk-in</strong><span>Pick your services and a time</span></button>
+        </div>
+      </div>
+    </div>`,
+
+  arrive: () => {
+    const list = (guests || []).filter((a) => !arrivedAt(a));
+    const rows = list.map((a) => guestRow(a, 'arrived-pick')).join('');
+    return `
+    <div class="k-screen">
+      ${topBar('checkin', 'Check in')}
+      <div class="k-time k-grow">
+        <h1 class="k-question" style="text-align:center">Tap your name to check in</h1>
+        <p class="k-muted">Today’s bookings from our website and the studio.</p>
+        ${notice ? `<div class="k-error">${esc(notice)}</div>` : ''}
+        ${guests === null ? '<div class="k-spin dark"></div>'
+          : rows ? `<div class="k-guests">${rows}</div>`
+          : `<p class="k-lead k-muted" style="text-align:center">We can’t find any other bookings for today.</p>
+             <button class="k-btn primary lg" data-act="start">${icon('directions_walk')} Check in as a walk-in</button>`}
+      </div>
+    </div>`;
+  },
+
+  arrived: () => `
+    <div class="k-screen k-center">
+      <svg class="k-check" viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="66"/><path d="M44 72 l18 18 l36 -38"/></svg>
+      <p class="k-overline k-rise d1">You’re checked in</p>
+      <h1 class="k-question k-rise d1">Welcome, ${esc(arrivedInfo.name.split(' ')[0])}!</h1>
+      <p class="k-when k-rise d2">${esc(arrivedInfo.timeLabel)}</p>
+      <p class="k-lead k-rise d3">${arrivedInfo.pending
+        ? 'We’ve let the team know you’re here. They’ll confirm your booking in a moment.'
+        : 'Please take a seat. We’ll be with you shortly.'}</p>
+      <button class="k-btn primary lg k-rise d4" data-act="reset">Done</button>
+      <div class="k-return k-rise d4"><span style="animation-duration:${DONE_RESET_MS}ms"></span></div>
+    </div>`,
+
   lookup: () => {
-    const rows = (guests || []).map((a) => {
-      const checkedIn = a.source === 'kiosk' ? `Checked in ${clock(a.createdAt)}` : a.source === 'staff' ? 'Booked by the studio' : 'Booked online';
-      return `<button class="k-guest" data-act="guest" data-id="${esc(a.id)}">
-        <span class="k-guest-main">
-          <span class="k-guest-name">${esc(shortName(a.name))}${a.checkoutAt ? ' <span class="k-tag">Ready to pay</span>' : ''}</span>
-          <span class="k-guest-svcs">${esc((a.services || []).map((x) => x.name).join(' · '))}</span>
-        </span>
-        <span class="k-guest-meta">
-          <span class="k-guest-ref">#${refNo(a.id)}</span>
-          <span>${esc(checkedIn)}</span>
-          <span class="k-muted">${esc(a.timeLabel)}</span>
-        </span>
-        ${icon('chevron_right', 'k-muted')}
-      </button>`;
-    }).join('');
+    const rows = (guests || []).map((a) => guestRow(a, 'guest')).join('');
     return `
     <div class="k-screen">
       ${topBar('reset', 'Check out')}
@@ -614,12 +739,14 @@ const screens = {
             <input id="k-tip-other" class="k-input" type="text" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="0" value="${esc(tipOtherText)}"><span>%</span>
           </div>` : ''}
           <p id="k-tip-hint" class="k-error-text">${tipOther && pct === null && tipOtherText ? `Enter a percentage from 0 to ${window.MAX_TIP_PERCENT}.` : ''}</p>
-        </div>` : '<p class="k-muted">Please pay this one at the counter.</p>'}
+        </div>` : '<p class="k-muted">Please pay this one at the front desk.</p>'}
       </div>
       <footer class="k-footer">
         <span class="k-grow"></span>
-        <button class="k-btn ghost lg" data-act="pay-counter">Pay at the counter</button>
-        ${bill.canCard ? `<button class="k-btn primary lg" data-act="pay-card" id="k-pay-card" ${pct === null ? 'disabled' : ''}>${icon('credit_card')} Pay <span class="k-pay-amt">${dollars(cents(bill.total) + tip)}</span> by card</button>` : ''}
+        ${bill.canCard ? `
+        <button class="k-btn ghost lg" data-act="pay-cash-ask" id="k-pay-cash" ${pct === null ? 'disabled' : ''}>${icon('payments')} Pay <span class="k-pay-amt">${dollars(cents(bill.total) + tip)}</span> with cash</button>
+        <button class="k-btn primary lg" data-act="pay-card" id="k-pay-card" ${pct === null ? 'disabled' : ''}>${icon('credit_card')} Pay <span class="k-pay-amt">${dollars(cents(bill.total) + tip)}</span> by card</button>`
+        : '<button class="k-btn primary lg" data-act="pay-counter">Pay at the front desk</button>'}
       </footer>
     </div>`;
   },
@@ -648,7 +775,10 @@ const screens = {
       <h1 class="k-question k-rise d1">Thank you, ${esc(bill.name.split(' ')[0])}!</h1>
       <p class="k-amount k-rise d2" id="k-paid-amt" aria-label="Paid ${dollars(paidInfo.amount + paidInfo.tip)}">${dollars(paidInfo.amount + paidInfo.tip)}</p>
       ${paidInfo.tip ? `<p class="k-thanks-tip k-rise d3">${icon('favorite')} Your ${dollars(paidInfo.tip)} tip goes to your artist. Thank you!</p>` : ''}
-      <p class="k-lead k-rise d3">You’re all set. We hope to see you again soon.</p>
+      ${paidInfo.rewards ? `<p class="k-thanks-tip k-rise d3">${icon('loyalty')} ${paidInfo.rewards.rewardEarned
+        ? `Reward unlocked: ${esc(paidInfo.rewards.rewardText)}!`
+        : `+${paidInfo.rewards.earned} points (${paidInfo.rewards.points} total) · ${paidInfo.rewards.punches} of ${paidInfo.rewards.visitsForReward} visits`}</p>` : ''}
+      <p class="k-lead k-rise d3">${paidInfo.cash ? 'Paid in cash. ' : ''}You’re all set. We hope to see you again soon.</p>
       <button class="k-btn primary lg k-rise d4" data-act="reset">Done</button>
       <div class="k-return k-rise d4" title="Returns to the start by itself"><span style="animation-duration:${DONE_RESET_MS}ms"></span></div>
     </div>`,
@@ -659,15 +789,23 @@ const screens = {
       <h1 class="k-question">Payment not completed</h1>
       <p class="k-lead">${esc(notice)} You haven’t been charged.</p>
       <div class="k-row">
-        <button class="k-btn ghost lg" data-act="pay-counter">Pay at the counter</button>
-        ${bill.canCard ? '<button class="k-btn primary lg" data-act="pay-card">Try again</button>' : ''}
+        ${bill.canCard
+          ? `<button class="k-btn ghost lg" data-act="pay-cash-ask">${icon('payments')} Pay with cash</button>
+             <button class="k-btn primary lg" data-act="pay-card">${icon('credit_card')} Pay by card</button>`
+          : '<button class="k-btn primary lg" data-act="pay-counter">Pay at the front desk</button>'}
       </div>
+    </div>`,
+
+  'paying-cash': () => `
+    <div class="k-screen k-center">
+      <div class="k-spin dark"></div>
+      <h1 class="k-question">Recording your payment…</h1>
     </div>`,
 
   counter: () => `
     <div class="k-screen k-center">
       <div class="k-status-icon wait">${icon('point_of_sale')}</div>
-      <h1 class="k-question">Please pay at the counter</h1>
+      <h1 class="k-question">Please pay at the front desk</h1>
       <p class="k-when">${money(bill.total)}</p>
       <p class="k-lead">We’ve let the team know you’re ready. Thank you, ${esc(bill.name.split(' ')[0])}!</p>
       <button class="k-btn primary lg" data-act="reset">Done</button>
@@ -686,9 +824,28 @@ const screens = {
       <h1 class="k-question">Thank you, ${esc(name.split(' ')[0])}!</h1>
       <p class="k-when">${esc(booked.range)}</p>
       <p class="k-lead">${booked.soon ? 'Please take a seat. We’ll be with you shortly.' : 'You’re welcome to wait or come back a few minutes before your time.'}</p>
+      ${booked.rewards ? `<p class="k-thanks-tip">${icon('loyalty')} ${{
+        created: 'Welcome to rewards! You’ll earn points on every visit.',
+        member: 'You’re a rewards member. This visit earns points.',
+        renamed: 'Rewards updated with your name. This visit earns points.',
+        error: 'We couldn’t add you to rewards. Please ask the front desk.',
+      }[booked.rewards]}</p>` : ''}
       ${summary()}
       <p class="k-muted">You’ll pay after your service. Reference #${esc(refNo(booked.id))}</p>
       <button class="k-btn primary lg" data-act="reset">Done</button>
+    </div>`,
+
+  'rewards-name': () => `
+    <div class="k-screen k-center">
+      <div class="k-status-icon wait">${icon('loyalty')}</div>
+      <p class="k-overline">You’re booked · one quick question</p>
+      <h1 class="k-question">This number already has a rewards account</h1>
+      <p class="k-lead">It’s under a different name (<b>${esc(booked.rewardsInitials)}</b>). Should we change it to <b>${esc(name)}</b>?</p>
+      <div class="k-row">
+        <button class="k-btn ghost lg" data-act="rewards-keep">Keep the existing name</button>
+        <button class="k-btn primary lg" data-act="rewards-rename">Update to ${esc(name.split(' ')[0])}</button>
+      </div>
+      <p class="k-muted">Either way, your visit counts towards that account.</p>
     </div>`,
 
   failed: () => `
@@ -714,7 +871,21 @@ function render() {
 }
 
 function renderOverlay() {
-  if (staffOpen) {
+  if (cashConfirm && step === 'bill') {
+    const pct = chosenTip(), due = dollars(cents(bill.total) + tipCents(pct || 0));
+    overlay.innerHTML = `
+      <div class="k-overlay">
+        <div class="k-dialog">
+          ${icon('payments', 'k-cash-icon')}
+          <h2>Paying ${due} in cash</h2>
+          <p class="k-muted">Please hand <b>${due}</b>${pct ? ` (including your ${pct}% tip)` : ''} to the front desk, then tap <b>I’ve paid</b>. We’ll mark your visit as paid.</p>
+          <div class="k-row">
+            <button class="k-btn ghost lg" data-act="pay-cash-back">Back</button>
+            <button class="k-btn primary lg" data-act="pay-cash">I’ve paid ${due}</button>
+          </div>
+        </div>
+      </div>`;
+  } else if (staffOpen) {
     overlay.innerHTML = `
       <div class="k-overlay">
         <form class="k-dialog" id="k-staff">
@@ -750,7 +921,10 @@ document.addEventListener('click', (e) => {
   const id = el.dataset.id;
   switch (el.dataset.act) {
     case 'start': go('services'); break;
-    case 'checkout': openCheckout(); break;
+    case 'checkin': notice = ''; go('checkin'); break;
+    case 'arrive': openList('arrive'); break;
+    case 'arrived-pick': markArrived(id); break;
+    case 'checkout': openList('lookup'); break;
     case 'guest': pickGuest(id); break;
     case 'pay-card': payByCard(); break;
     case 'tip': tipPct = Number(id); tipOther = false; render(); break;
@@ -760,6 +934,12 @@ document.addEventListener('click', (e) => {
       document.getElementById('k-tip-other')?.focus();
       break;
     case 'pay-counter': payRun++; payAtCounter(); break;
+    case 'pay-cash-ask':
+      if (step !== 'bill') go('bill');   // from "Payment not completed"
+      cashConfirm = true; renderOverlay();
+      break;
+    case 'pay-cash-back': cashConfirm = false; renderOverlay(); break;
+    case 'pay-cash': payByCash(); break;
     case 'pay-cancel': cancelCardPayment(el); break;
     case 'sim':
       el.disabled = true;
@@ -781,6 +961,8 @@ document.addEventListener('click', (e) => {
       go('details');
       break;
     case 'confirm': confirmBooking(); break;
+    case 'rewards-rename': joinRewardsFor(true); break;
+    case 'rewards-keep': joinRewardsFor(false); break;
     case 'retry': notice = ''; go('details'); break;
     case 'more-time': idleWarning = false; lastActivity = Date.now(); renderOverlay(); break;
     case 'signout': signOut(auth); break;
@@ -790,6 +972,9 @@ document.addEventListener('click', (e) => {
   }
 });
 
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'k-join') joinRewards = e.target.checked;
+});
 document.addEventListener('input', (e) => {
   if (e.target.id === 'k-tip-other') {
     e.target.value = e.target.value.replace(/[^0-9.]/g, '');

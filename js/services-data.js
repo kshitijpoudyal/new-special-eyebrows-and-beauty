@@ -27,6 +27,15 @@ window.SERVICE_CATEGORIES = {
   treatments: 'Treatments',
 };
 
+// "Voices of the Atelier" on the website: real Google reviews (Dec 2026). Used until reviews are
+// managed in admin → Settings → Website → Reviews (Firestore `reviews`), and to start that list.
+window.DEFAULT_REVIEWS = [
+  { name: 'Remoundah G.', rating: 5, label: '2+ years', text: 'I’ve been coming here for over 2 years and wouldn’t trust anyone else with my brows. I’ve tried many places before, but no one does them as perfectly as she does. She’s incredibly talented, professional, and so kind.' },
+  { name: 'Arianna P.', rating: 5, label: 'Monthly client', text: 'I love this place and Priya so much! I come here every month and always get compliments on my eyebrows. If you’re considering coming here, do not hesitate. 100/10' },
+  { name: 'Asmita N.', rating: 5, label: 'Google review', text: 'Priya did such a great job on my eyebrows! She was so gentle and really understood the shape I wanted. I loved how they turned out. Definitely recommend her!' },
+];
+window.MAX_SHOWN_REVIEWS = 10;   // the website carousel shows at most this many
+
 window.DEFAULT_REWARDS = {
   pointsPerDollar: 1,      // points earned per $1 spent
   redeemPoints:    100,    // points needed to redeem

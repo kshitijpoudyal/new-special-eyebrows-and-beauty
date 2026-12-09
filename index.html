@@ -76,6 +76,21 @@
   /* Tcard hover */
   .tcard { transition:transform 0.3s; }
   .tcard:hover { transform:translateY(-5px); }
+  /* Reviews carousel: one card on phones, two on tablets, three on desktop; swipe or use the arrows/dots */
+  .rv-track { display:flex; gap:1.5rem; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; padding:.5rem .25rem 1.5rem; scrollbar-width:none; overscroll-behavior-x:contain; }
+  .rv-track::-webkit-scrollbar { display:none; }
+  .rv-track .tcard { flex:0 0 86%; scroll-snap-align:start; display:flex; flex-direction:column; }
+  @media (min-width:768px) { .rv-track .tcard { flex-basis:calc((100% - 1.5rem) / 2); } }
+  @media (min-width:1024px) { .rv-track .tcard { flex-basis:calc((100% - 3rem) / 3); } }
+  .rv-track .tcard blockquote { flex:1; }
+  .rv-controls { display:flex; align-items:center; justify-content:center; gap:1.25rem; margin-top:.5rem; }
+  .rv-controls[hidden] { display:none; }
+  .rv-arrow { width:3rem; height:3rem; border-radius:9999px; display:flex; align-items:center; justify-content:center; background:#fff; color:#a82a55; box-shadow:0 10px 30px -12px rgba(27,28,27,.2); transition:transform .2s, opacity .2s; }
+  .rv-arrow:hover { transform:translateY(-2px); }
+  .rv-arrow:disabled { opacity:.35; transform:none; }
+  .rv-dots { display:flex; gap:.5rem; }
+  .rv-dots button { width:.55rem; height:.55rem; border-radius:9999px; background:rgba(168,42,85,.22); transition:width .25s, background .25s; }
+  .rv-dots button[aria-selected="true"] { width:1.6rem; background:#a82a55; }
 
   /* Scroll */
   .modal-scroll { -webkit-overflow-scrolling:touch; }
@@ -280,7 +295,7 @@
   </div>
 </section>
 
-<!-- ===== TESTIMONIALS (real Google reviews, Dec 2026) ===== -->
+<!-- ===== TESTIMONIALS (reviews chosen in admin → Settings → Website → Reviews) ===== -->
 <section class="py-20 md:py-32 bg-surface-container-low" data-track="Reviews">
   <div class="max-w-screen-2xl mx-auto px-5 md:px-12">
     <div class="mb-14 md:mb-20 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
@@ -290,37 +305,14 @@
       </div>
       <a href="https://www.google.com/maps/place/?q=place_id:ChIJBTAGiZJrsYkRRQontk_lXes" target="_blank" rel="noopener" class="text-tertiary hover:text-primary transition-colors text-sm font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem" aria-hidden="true">star</span>5.0 on Google · Read all reviews</a>
     </div>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-      <figure class="tcard bg-surface-container-lowest p-8 md:p-10 rounded-[2rem] ambient-bloom">
-        <div class="flex gap-1 mb-5" role="img" aria-label="5 out of 5 stars">
-          <span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span>
-        </div>
-        <blockquote class="font-serif italic text-tertiary text-lg md:text-xl leading-relaxed mb-8">“I’ve been coming here for over 2 years and wouldn’t trust anyone else with my brows. I’ve tried many places before, but no one does them as perfectly as she does. She’s incredibly talented, professional, and so kind.”</blockquote>
-        <figcaption class="flex items-center gap-4">
-          <div class="w-11 h-11 rounded-full bg-primary-fixed flex items-center justify-center shrink-0" aria-hidden="true"><span class="font-serif font-bold text-primary text-lg">R</span></div>
-          <div><p class="font-bold text-on-background text-sm">Remoundah G.</p><p class="text-secondary text-xs uppercase tracking-widest font-bold">2+ years</p></div>
-        </figcaption>
-      </figure>
-      <figure class="tcard bg-primary p-8 md:p-10 rounded-[2rem] md:mt-8">
-        <div class="flex gap-1 mb-5" role="img" aria-label="5 out of 5 stars">
-          <span class="material-symbols-outlined text-secondary-fixed" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary-fixed" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary-fixed" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary-fixed" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary-fixed" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span>
-        </div>
-        <blockquote class="font-serif italic text-on-primary/90 text-lg md:text-xl leading-relaxed mb-8">“I love this place and Priya so much! I come here every month and always get compliments on my eyebrows. If you’re considering coming here, do not hesitate. 100/10”</blockquote>
-        <figcaption class="flex items-center gap-4">
-          <div class="w-11 h-11 rounded-full bg-white/20 flex items-center justify-center shrink-0" aria-hidden="true"><span class="font-serif font-bold text-white text-lg">A</span></div>
-          <div><p class="font-bold text-white text-sm">Arianna P.</p><p class="text-primary-fixed text-xs uppercase tracking-widest font-bold">Monthly client</p></div>
-        </figcaption>
-      </figure>
-      <figure class="tcard bg-surface-container-lowest p-8 md:p-10 rounded-[2rem] ambient-bloom">
-        <div class="flex gap-1 mb-5" role="img" aria-label="5 out of 5 stars">
-          <span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span><span class="material-symbols-outlined text-secondary" style="font-variation-settings:'FILL' 1;font-size:1.1rem">star</span>
-        </div>
-        <blockquote class="font-serif italic text-tertiary text-lg md:text-xl leading-relaxed mb-8">“Priya did such a great job on my eyebrows! She was so gentle and really understood the shape I wanted. I loved how they turned out. Definitely recommend her!”</blockquote>
-        <figcaption class="flex items-center gap-4">
-          <div class="w-11 h-11 rounded-full bg-primary-fixed flex items-center justify-center shrink-0" aria-hidden="true"><span class="font-serif font-bold text-primary text-lg">A</span></div>
-          <div><p class="font-bold text-on-background text-sm">Asmita N.</p><p class="text-secondary text-xs uppercase tracking-widest font-bold">Google review</p></div>
-        </figcaption>
-      </figure>
+    <!-- Carousel: filled by renderReviews() from the reviews chosen in admin (defaults: js/services-data.js) -->
+    <div class="rv" role="region" aria-roledescription="carousel" aria-label="Client reviews">
+      <div class="rv-track" id="rv-track"></div>
+      <div class="rv-controls">
+        <button type="button" class="rv-arrow" id="rv-prev" aria-label="Previous reviews"><span class="material-symbols-outlined">arrow_back</span></button>
+        <div class="rv-dots" id="rv-dots" role="tablist" aria-label="Choose review"></div>
+        <button type="button" class="rv-arrow" id="rv-next" aria-label="Next reviews"><span class="material-symbols-outlined">arrow_forward</span></button>
+      </div>
     </div>
   </div>
 </section>
@@ -432,7 +424,6 @@
       <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit" href="tel:8045364631">804-536-4631</a>
       <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit leading-relaxed" href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener">1420 N Parham Rd, Regency Shopping Mall<br/>Richmond, VA 23229</a>
       <p class="text-tertiary/60 text-xs mt-6">© <span id="yr">2026</span> New Special Eyebrows &amp; Beauty.</p>
-      <a href="admin.html" class="text-tertiary/60 text-xs mt-2 hover:text-secondary transition-colors duration-300 w-fit">Staff Login</a>
       <p class="text-tertiary/60 text-xs mt-2">Powered by <a href="https://www.kshitijstudio.com" target="_blank" rel="noopener" class="hover:text-secondary transition-colors duration-300">KshitijStudio</a></p>
     </div>
   </div>
@@ -655,6 +646,64 @@ function renderHours(){
 }
 renderHours();
 // Social media links (admin → Settings → Social media). Hidden until some are saved.
+// ---- Reviews carousel ("Voices of the Atelier") ----
+// Cards in the order chosen in admin (up to MAX_SHOWN_REVIEWS); every third card is the pink one.
+function renderReviews(list){
+  const track=document.getElementById('rv-track');
+  const items=(list&&list.length?list:window.DEFAULT_REVIEWS).slice(0,window.MAX_SHOWN_REVIEWS);
+  const stars=(n,cls)=>'<div class="flex gap-1 mb-5" role="img" aria-label="'+n+' out of 5 stars">'+Array.from({length:5},(_,i)=>'<span class="material-symbols-outlined '+cls+'" style="font-variation-settings:\'FILL\' '+(i<n?1:0)+';font-size:1.1rem">star</span>').join('')+'</div>';
+  track.innerHTML=items.map((r,i)=>{
+    const pink=i%3===1, initial=esc(String(r.name||'?').trim().charAt(0).toUpperCase());
+    return '<figure class="tcard '+(pink?'bg-primary':'bg-surface-container-lowest ambient-bloom')+' p-8 md:p-10 rounded-[2rem]" role="group" aria-roledescription="slide" aria-label="'+(i+1)+' of '+items.length+'">'
+      +stars(Math.max(1,Math.min(5,Number(r.rating)||5)),pink?'text-secondary-fixed':'text-secondary')
+      +'<blockquote class="font-serif italic '+(pink?'text-on-primary/90':'text-tertiary')+' text-lg md:text-xl leading-relaxed mb-8">“'+esc(r.text)+'”</blockquote>'
+      +'<figcaption class="flex items-center gap-4"><div class="w-11 h-11 rounded-full '+(pink?'bg-white/20':'bg-primary-fixed')+' flex items-center justify-center shrink-0" aria-hidden="true"><span class="font-serif font-bold '+(pink?'text-white':'text-primary')+' text-lg">'+initial+'</span></div>'
+      +'<div><p class="font-bold '+(pink?'text-white':'text-on-background')+' text-sm">'+esc(r.name)+'</p>'+(r.label?'<p class="'+(pink?'text-primary-fixed':'text-secondary')+' text-xs uppercase tracking-widest font-bold">'+esc(r.label)+'</p>':'')+'</div></figcaption></figure>';
+  }).join('');
+  track.scrollLeft=0;
+  rvSetup();
+}
+window.renderReviews=renderReviews;
+// Arrows, dots (one per card), swipe, and a gentle auto-advance that pauses while someone is
+// reading or touching it, when it's off screen, and for visitors who prefer reduced motion.
+let rvTimer=null, rvPaused=false, rvVisible=false;
+function rvCards(){ return [...document.querySelectorAll('#rv-track .tcard')]; }
+function rvStep(){ const c=rvCards(); return c.length>1?c[1].offsetLeft-c[0].offsetLeft:1; }
+function rvIndex(){ return Math.round(document.getElementById('rv-track').scrollLeft/rvStep()); }
+function rvLast(){ const t=document.getElementById('rv-track'); return Math.max(0,Math.round((t.scrollWidth-t.clientWidth)/rvStep())); }
+function rvGo(i){ const t=document.getElementById('rv-track'); t.scrollTo({left:Math.max(0,Math.min(i,rvLast()))*rvStep()}); }
+function rvSync(){
+  const i=rvIndex(), last=rvLast();
+  document.getElementById('rv-prev').disabled=i<=0;
+  document.getElementById('rv-next').disabled=i>=last;
+  document.querySelectorAll('#rv-dots button').forEach((d,k)=>d.setAttribute('aria-selected',String(k===i)));
+}
+function rvSetup(){
+  const last=rvLast();
+  document.querySelector('.rv-controls').hidden=last===0;              // everything fits: no controls
+  document.getElementById('rv-dots').innerHTML=Array.from({length:last+1},(_,k)=>'<button type="button" role="tab" aria-label="Show review '+(k+1)+'" data-rv="'+k+'"></button>').join('');
+  rvSync(); rvAuto();
+}
+function rvAuto(){
+  clearInterval(rvTimer); rvTimer=null;
+  if(rvPaused||!rvVisible||rvLast()===0||window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  rvTimer=setInterval(()=>rvGo(rvIndex()>=rvLast()?0:rvIndex()+1),6000);
+}
+(function(){
+  const rv=document.querySelector('.rv'), t=document.getElementById('rv-track');
+  document.getElementById('rv-prev').addEventListener('click',()=>{ rvGo(rvIndex()-1); track('click',{el:'rv_prev'}); });
+  document.getElementById('rv-next').addEventListener('click',()=>{ rvGo(rvIndex()+1); track('click',{el:'rv_next'}); });
+  document.getElementById('rv-dots').addEventListener('click',e=>{ const d=e.target.closest('[data-rv]'); if(d) rvGo(Number(d.dataset.rv)); });
+  let raf=0; t.addEventListener('scroll',()=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(rvSync); },{passive:true});
+  const pause=()=>{ rvPaused=true; rvAuto(); }, resume=()=>{ rvPaused=false; rvAuto(); };
+  rv.addEventListener('pointerenter',pause); rv.addEventListener('pointerleave',resume);
+  rv.addEventListener('focusin',pause); rv.addEventListener('focusout',resume);
+  t.addEventListener('touchstart',pause,{passive:true});
+  if('IntersectionObserver' in window) new IntersectionObserver(es=>{ rvVisible=es[0].isIntersecting; rvAuto(); },{threshold:.3}).observe(rv);
+  window.addEventListener('resize',()=>{ clearTimeout(rv._rt); rv._rt=setTimeout(rvSetup,150); });
+  renderReviews();
+})();
+
 function renderSocial(links){
   links=window.normalizeSocial({links});
   const a=(l,cls,sz)=>{ const n=window.SOCIAL_PLATFORMS[l.platform].name, lbl=l.platform==='other'?'Visit us online':n;
@@ -695,16 +744,26 @@ function slotAvail(i){
   for(let j=i;j<i+n;j++) if((dayOcc[j]||0)>=capacity) return false;
   return true;
 }
-async function loadDay(){
+// Taken times for the picked date stay live: a booking made at the front-desk kiosk or
+// in admin disappears from the list straight away.
+let dayUnsub=null;
+function stopDay(){ if(dayUnsub){ dayUnsub(); dayUnsub=null; } }
+function loadDay(){
+  stopDay();
   dayOcc=[];
   if(!window.BookingAPI||!date) return;
   const d=date; dayLoading=true; renderSlots();
-  try{
-    const r=await window.BookingAPI.loadDay(dateKey(d));
+  dayUnsub=window.BookingAPI.watchDay(dateKey(d),(r)=>{
     if(date!==d) return;                                    // user picked another date meanwhile
-    dayOcc=r.occ; capacity=r.capacity;
-  }catch(e){ console.warn('Could not load availability',e); }
-  finally{ if(date===d){ dayLoading=false; if(time!==null&&!slotAvail(time)) time=null; renderSlots(); sync(); } }
+    dayOcc=r.occ; capacity=r.capacity; dayLoading=false;
+    if(time!==null&&!slotAvail(time)){                      // their chosen time was just taken
+      time=null; document.getElementById('slot-msg').classList.remove('hidden'); track('bk_taken_live',{d:dateKey(d)});
+    }
+    renderSlots(); sync();
+  },(e)=>{
+    console.warn('Could not load availability',e);
+    if(date===d){ dayLoading=false; renderSlots(); sync(); }
+  });
 }
 
 // ---- Modal open/close ----
@@ -742,7 +801,7 @@ function closeModal(){
   if(!m.classList.contains('bk-open')) return;
   track('bk_close',{s:step});
   m.classList.remove('bk-open');
-  stopConfetti();
+  stopConfetti(); stopDay();
   setTimeout(()=>{ m.style.display='none'; },280);
   document.body.style.overflow='';
   if(lastFocus&&lastFocus.focus) lastFocus.focus({preventScroll:true});
@@ -980,7 +1039,9 @@ async function sendBooking(){
   track('bk_submit',{n:chosen.length,total:getTotal(),d:dateKey(date),tm:window.slotLabel(time)});
   if(!window.BookingAPI){ track('bk_fail',{r:'offline',m:'Booking system not loaded'}); return fail(); }   // Firebase unreachable — ask them to call
 
-  // 1 — Save the request (blocks the time for everyone else)
+  // 1 — Save the request (blocks the time for everyone else). Stop watching the day first,
+  // or our own new booking would show up as "just taken by someone else".
+  stopDay();
   let apptId;
   try{
     apptId = await window.BookingAPI.book({
@@ -999,6 +1060,7 @@ async function sendBooking(){
       loadDay();
       return;
     }
+    loadDay();                                              // keep times live while they retry
     return fail();
   }
 
@@ -1151,11 +1213,11 @@ document.getElementById('s3').addEventListener('keydown',e=>{ if(e.key==='Enter'
 <!-- Live service menu & prices from Firebase (managed in admin.html) -->
 <script type="module">
 import { db } from './js/firebase-config.js';
-import { collection, getDocs, getDoc, doc, query, where, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { collection, getDocs, getDoc, doc, query, where, setDoc, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 if (db) {
-  // Booking requests + availability. Each occupied 30-min slot has one public
-  // `slots/{date}_{idx}_{seat}` doc (no personal info); details stay in the
-  // admin-only `appointments` collection.
+  // Booking requests + availability. Each 30-min slot taken by an accepted booking
+  // has one public `slots/{date}_{idx}_{seat}` doc (no personal info); details stay
+  // in the admin-only `appointments` collection. Requests don't take slots.
   async function readDay(dateStr) {
     const [snap, cfg] = await Promise.all([
       getDocs(query(collection(db, 'slots'), where('date', '==', dateStr))),
@@ -1168,37 +1230,31 @@ if (db) {
   }
   const slotTaken = () => Object.assign(new Error('That time was just booked.'), { code: 'slot-taken' });
   window.BookingAPI = {
-    async loadDay(dateStr) {
-      const { capacity, seats } = await readDay(dateStr);
-      const occ = [];
-      Object.entries(seats).forEach(([i, set]) => { occ[i] = set.size; });
-      return { capacity, occ };
+    /** Calls back with { capacity, occ } now and whenever that day's taken times change. Returns stop(). */
+    watchDay(dateStr, cb, onError) {
+      let capacity = window.DEFAULT_BOOKING.capacity, stopped = false, stop = () => {};
+      getDoc(doc(db, 'settings', 'booking'))
+        .then((cfg) => { capacity = Math.max(1, Number(cfg.exists() ? cfg.data().capacity : 0) || capacity); })
+        .catch(() => {})
+        .finally(() => {
+          if (stopped) return;
+          stop = onSnapshot(query(collection(db, 'slots'), where('date', '==', dateStr)), (snap) => {
+            const occ = [];
+            snap.docs.forEach((d) => { const s = d.data(); occ[s.idx] = (occ[s.idx] || 0) + 1; });
+            cb({ capacity, occ });
+          }, onError);
+        });
+      return () => { stopped = true; stop(); };
     },
+    /** Saves a booking request. It doesn't block the time: only accepted bookings do (admin claims
+     *  the time when it accepts, see acceptAppointment in js/admin.js). Refuses a time that's full. */
     async book(p) {
       const { capacity, seats } = await readDay(p.date);
-      const slotIds = [];
       for (let j = p.startIdx; j < p.startIdx + p.slotCount; j++) {
-        const taken = seats[j] || new Set();
-        let seat = -1;
-        for (let k = 0; k < capacity; k++) if (!taken.has(k)) { seat = k; break; }
-        if (seat < 0) throw slotTaken();
-        slotIds.push({ id: `${p.date}_${j}_${seat}`, idx: j, seat });
+        if ((seats[j]?.size || 0) >= capacity) throw slotTaken();
       }
       const ref = doc(collection(db, 'appointments'));
-      const b = writeBatch(db);
-      b.set(ref, { ...p, slotIds: slotIds.map((x) => x.id), status: 'pending', createdAt: serverTimestamp() });
-      slotIds.forEach((x) => b.set(doc(db, 'slots', x.id), { date: p.date, idx: x.idx, seat: x.seat, appt: ref.id }));
-      try {
-        await b.commit();
-      } catch (err) {
-        // Someone grabbed the same seat a moment ago (the slot doc now exists,
-        // so the write counts as an update, which the rules refuse).
-        if (err.code === 'permission-denied') {
-          const now = await readDay(p.date);
-          if (slotIds.some((x) => now.seats[x.idx]?.has(x.seat))) throw slotTaken();
-        }
-        throw err;
-      }
+      await setDoc(ref, { ...p, slotIds: [], status: 'pending', createdAt: serverTimestamp() });
       return ref.id;
     },
   };
@@ -1207,6 +1263,14 @@ if (db) {
   getDoc(doc(db, 'settings', 'hours'))
     .then((snap) => { if (snap.exists()) window.applyHours(snap.data()); })
     .catch((err) => console.warn('Could not load store hours; showing defaults.', err));
+
+  // Reviews shown on the website, in the order set in admin. Without any, the defaults stay.
+  getDocs(query(collection(db, 'reviews'), where('visible', '==', true)))
+    .then((snap) => {
+      const list = snap.docs.map((d) => d.data()).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      if (list.length) window.renderReviews(list);
+    })
+    .catch((err) => console.warn('Could not load reviews; showing defaults.', err));
 
   // Social media links (admin → Settings → Social media).
   getDoc(doc(db, 'settings', 'social'))

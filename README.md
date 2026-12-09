@@ -5,7 +5,7 @@ Static website (`index.html`) plus a staff-only admin page (`admin.html`) for:
 - **Appointments**: booking requests from the website are saved and their times show as taken in the calendar. Staff can accept, decline or cancel them, and customers are emailed if they left an email address.
 - **Rewards program**: sign customers up with name, phone and an optional email. Each visit adds a **punch** (every N visits earns a reward) and **points** (per $ spent, redeemable for $ off).
 - **Services & prices**: add, edit, reorder, hide or delete services. The website menu and booking form update automatically.
-- **Check-in kiosk** (`kiosk.html`): a touch screen for a tablet at the front desk. Walk-ins pick their services, take the next free time (or a later one today) and enter their name and phone. Afterwards they check out there too: pay by card on a Square Terminal, or at the counter. See [Front-desk kiosk](#front-desk-kiosk).
+- **Check-in kiosk** (`kiosk.html`): a touch screen for a tablet at the front desk. Walk-ins pick their services, take the next free time (or a later one today) and enter their name and phone. Customers who booked ahead check in from a list. Afterwards everyone checks out there too: pay by card on a Square Terminal, or with cash. See [Front-desk kiosk](#front-desk-kiosk).
 
 Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is configured, the public site shows the default menu from `js/services-data.js`.
 
@@ -102,17 +102,18 @@ Without the script URL, bookings are still saved and shown in admin, but no emai
 
 ## Using the admin page
 
-The **Staff Login** link is in the site footer, or go to `/admin.html`.
+Go to `/admin.html` (there's no link to it on the public site).
 
 - **Appointments** (opens first; the badge, and the browser tab title, show how many requests are waiting)
   - **At a glance**: today's bookings and who's next, requests waiting (and how long the oldest has waited), confirmed appointments in the next 7 days and their expected takings. Tap a card to jump to that list.
-  - **List / Calendar**: switch views with the toggle at the top (your choice is remembered).
+  - **List / Calendar**: switch views with the toggle at the top. It opens in **Calendar** until you switch; your choice is remembered.
     - **Calendar** has **Month**, **Week** (Mon–Sat) and **Day** views. Pending requests have a dashed gold outline; accepted ones are pink; past ones are grey. Tick *Show declined & cancelled* to include those.
     - Click a booking to see its details and Accept / Decline / Cancel it without leaving the calendar. Click a day header (week) or a date (month) to open that day.
     - Click an empty time to add an appointment there.
   - **New appointment**: for phone calls and walk-ins. Enter the name, phone, optional email, services, date and start time; only times with room left are offered.
     It's saved as **accepted**, blocks its time on the website straight away, and is marked *Staff* in the list. If an email is entered, tick *Email confirmation* to send the customer the usual "confirmed" email.
-    Typing a rewards member's phone number fills in their name and email.
+    Typing in the name, phone or email suggests existing customers (anyone who has booked before, plus rewards members, one entry
+    per phone number); pick one (click, or arrow keys + Enter) to fill in all three.
   - **Search** (list view) finds appointments by name, phone or email.
   - A customer who isn't in rewards yet has an **Add to rewards** button that opens the sign-up form already filled in.
   - **Pending**: new requests. **Accept** confirms the booking. **Decline** asks for an optional reason and frees the time.
@@ -124,10 +125,19 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - **Settings → Website → Store hours** sets the opening and closing time for each day (or marks it closed). It's saved in Firestore (`settings/hours`) and used for the **Hours** section of the website, the booking calendar (closed days can't be picked) and the admin calendar.
   - The website offers 30-minute start times from opening; a booking has to finish by closing. Until store hours are saved, the defaults in `js/services-data.js` are used (Mon–Sat 11:00 AM – 7:00 PM, Sunday closed, from the Google Maps listing).
   - Changing the hours doesn't move or cancel bookings already made; they still show in the admin calendar.
-  - A request blocks enough 30-minute slots to cover the total duration of the services picked. For example, a 60-min Luxe Facial at 10:00 blocks 10:00 and 10:30.
-  - **Pending and accepted** requests block their time. **Declined and cancelled** ones release it.
+  - An accepted booking blocks enough 30-minute slots to cover the total duration of its services. For example, a 60-min Luxe Facial at 10:00 blocks 10:00 and 10:30.
+  - Only **accepted** bookings block their time. A website request doesn't, until you **Accept** it (several people can request the same time;
+    the first one you accept gets it, and accepting another for a full time tells you to decline it or call them).
+    Bookings made in admin or at the kiosk are accepted straight away. **Declined and cancelled** ones release their time.
+  - The website's times update live, so a time taken in admin or at the kiosk disappears while customers are looking.
   - **Settings → Bookings → Booking capacity** sets how many customers you can take at the same time. A time is unavailable once that many bookings overlap it.
-  - If two people pick the same last spot at the same moment, the second is asked to choose another time.
+  - If a time fills up while someone is booking it, they're asked to choose another time.
+- **Settings → Website → Reviews**: the reviews in the **Voices of the Atelier** carousel on the website (arrows, dots, swipe, and a
+  gentle auto-advance that pauses while someone is reading). **Add review** to paste one in from your Google listing (name, stars, label
+  such as *Google review*, text); only add real reviews. Up to 10 show on the website: drag one by its handle (or use the arrows) to set
+  the order, the eye shows or hides it, and the pencil and bin edit or delete it. Changes are live straight away. With no reviews saved
+  (or none shown), the website shows the 3 built-in Google reviews; **Start with those 3 reviews** copies them into the list. Saved in
+  Firestore (`reviews`); visitors can read only the shown ones.
 - **Settings → Website → Social media**: add up to 5 links (Instagram, Facebook, TikTok, YouTube, X, Threads, Pinterest, Snapchat, WhatsApp, Google reviews, Yelp or any other web address). Paste a link and the platform is picked for you; use the arrows to set the order. They're saved in Firestore (`settings/social`) and shown as icons in the **Contact** section and the footer of the website. With no links saved, both spots stay hidden.
 
 - **Rewards**
@@ -164,31 +174,46 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - **Kiosk**: kiosk tips.
   - **Rewards**: punch-card size and reward, points per $1, and points needed to redeem with their $ value.
 
-> **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics, now with IP/location/device fields), `logins` (login activity), `private` (notification emails) and the front-desk kiosk. Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
+> **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics, now with IP/location/device fields), `logins` (login activity), `private` (notification emails), `reviews` and the front-desk kiosk. Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
 
 ## Front-desk kiosk
 
 `kiosk.html` turns a tablet at the front desk into a self check-in screen (same idea as the Everest Momo ordering kiosk, but
-everything runs on this site's own Firebase project):
+everything runs on this site's own Firebase project). The welcome screen has **Touch to check in** and **Touch to check out**.
 
-1. **Touch to check in** → tap the services (live menu and prices from **Services & Prices**).
-2. **Next available** time today, or any later time that still fits before closing. Times follow **Store hours** and **Booking capacity**, exactly like the website.
-3. **Name and phone** → **Book it**. The customer sees their time, services and total ("You'll pay after your service").
+**Check in** asks *Did you book ahead?*
+- **I have a booking** (booked online or by phone): a live list of today's bookings, accepted ones and requests still pending
+  (*Request* tag), with first name + last initial, reference, services and time. Tapping a name checks them in: admin shows an
+  **Arrived** tag and a pop-up.
+- **I'm a walk-in**:
+  1. Tap the services (live menu and prices from **Services & Prices**).
+  2. **Next available** time today, or any later time that still fits before closing. Times follow **Store hours** and
+     **Booking capacity**, exactly like the website, and update live: a time taken on the website or in admin disappears at once.
+  3. **Name and phone**, optionally ticking **Join our rewards**, then **Book it**. The customer sees their time, services and total.
+     Kiosk bookings are saved **accepted** (the customer is already here), block their time straight away and show a **Kiosk** tag in
+     Appointments. With *Join our rewards* ticked, a new phone number becomes a rewards member (same as admin → Rewards → New; history
+     says *Joined at the kiosk*). If the number already belongs to a member with a different name, the kiosk asks whether to update
+     the name, showing only the existing name's initials; a change is logged in the member's history.
 
-Kiosk bookings are saved **accepted** (the customer is already here), block their time on the website and in the admin calendar
-straight away, and show a **Kiosk** tag in Appointments. The kiosk only offers today's times and sends no emails.
+The kiosk only offers today's times and sends no emails.
 
-**Check out** (second button on the welcome screen): a live list of today's customers who haven't paid yet, with first name and
-last initial (e.g. *Priya S.*), reference number (shown on their check-in screen), services, and when they checked in (or
-*Booked online* / *Booked by the studio*) plus their appointment time. Phone numbers never appear. Bookings still pending aren't listed,
-and paid ones drop off. Tapping a name shows the services and total at current prices. Then:
-- **Pay with card**: they pick a tip on the kiosk (your tip buttons, *No tip*, or *Other* to type their own percentage),
-  then the total goes to the **Square Terminal** at the desk and they tap their card (the same Terminal flow as the Everest
-  Momo kiosk). The booking shows **Paid $X + $Y tip** in admin once Square confirms it.
-- **Pay at the counter**: the booking shows **Ready to pay** in admin, with a pop-up for whoever has admin open.
+**Check out**: a live list of today's customers who haven't paid yet (pending requests included), with first name and last initial
+(e.g. *Priya S.*), reference number (shown on their check-in screen), services, when they checked in (or *Not checked in yet*) and
+their appointment time. Phone numbers never appear; paid bookings drop off. Tapping a name shows the services at current prices and
+the tip buttons (your choices from **Settings → Kiosk → Kiosk tips**, *No tip* if shown, or *Other*). Then:
+- **Pay by card**: the total goes to the **Square Terminal** at the desk and they tap their card (the same Terminal flow as the
+  Everest Momo kiosk). The booking shows **Paid $X + $Y tip card** in admin once Square confirms it.
+- **Pay with cash**: the kiosk asks them to hand the amount to the front desk and tap **I've paid**; it's recorded as paid straight
+  away. Admin shows **Paid $X cash** and a pop-up asking you to check you have it.
+- If a service on the booking has since been removed or hidden, the kiosk can't price it and sends them to the front desk instead
+  (the booking shows **Ready to pay** in admin).
 
-The kiosk login can read only today's accepted bookings (not other days, pending requests or rewards members), can only mark one
-*ready to pay*, and only the server can mark one paid.
+Paying for a pending request accepts it. When the phone number belongs to a rewards member, the visit is recorded automatically
+(one punch, points on the services amount, not the tip; history says *Kiosk checkout*) and the paid screen shows the points earned
+or the reward unlocked.
+
+The kiosk login can read only today's pending and accepted bookings (not other days or rewards members) and can only stamp one as
+*arrived* or *ready to pay*. Only the server can mark a booking paid, record a rewards visit, or create or rename a member.
 
 ### Square card payments (setup)
 
@@ -206,7 +231,7 @@ Payments run in Firebase Cloud Functions (`functions/`), which keep the Square a
    ```bash
    cd functions && npm install && cd .. && firebase deploy --only functions
    ```
-4. Until Square is set up, **Pay with card** says card payments aren't set up and offers **Pay at the counter**.
+4. Until Square is set up, **Pay by card** says card payments aren't set up; **Pay with cash** still works.
 
 There's no tax line (salon services aren't taxed here). Tips are chosen on the kiosk, so the Terminal's own tip screen is off:
 the tablet sends only the percentage, and the server works out the tip and adds it to the Square order as a *Tip (15%)* charge. Square's own logs and the Firebase
