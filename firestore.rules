@@ -10,7 +10,9 @@ service cloud.firestore {
     function isSuper() { return signedIn() && request.auth.token.email == 'admin@eyebrows.com'; }
 
     // Other staff: access/{email} = { features: { appointments, rewards,
-    // services, analytics, settings: true/false } }, set by the super admin.
+    // services, analytics, settings, kiosk: true/false } }, set by the super admin.
+    // "kiosk" is for the front-desk tablet's login (kiosk.html): it can only add
+    // today's check-ins and sees no admin sections.
     function can(feature) {
       return isSuper() || (signedIn()
         && exists(/databases/$(database)/documents/access/$(request.auth.token.email))
@@ -36,6 +38,8 @@ service cloud.firestore {
         ? can('settings') && validHours(request.resource.data)
         : id == 'social'
         ? can('settings') && validSocial(request.resource.data)
+        : id == 'tips'
+        ? can('settings') && validTips(request.resource.data)
         : can('settings') || can('services');
     }
     // settings/social = { links: [up to 5 × {platform, url:'https://…'}], updatedAt, updatedBy }
@@ -54,6 +58,17 @@ service cloud.firestore {
         && x.url is string && x.url.size() <= 300
         && x.url.matches('^https?://[^\\s<>"\']+$');
     }
+    // settings/tips = { options: [up to 4 percentages], default: one of them or null, noTip: show the "No tip" button, updatedAt, updatedBy }
+    // Kiosk checkout tip buttons. The server recomputes every tip from the percentage.
+    function validTips(d) {
+      return d.keys().hasOnly(['options', 'default', 'noTip', 'updatedAt', 'updatedBy'])
+        && (!('noTip' in d) || d.noTip is bool)
+        && d.options is list && d.options.size() <= 4
+        && (d.options.size() < 1 || validPct(d.options[0])) && (d.options.size() < 2 || validPct(d.options[1]))
+        && (d.options.size() < 3 || validPct(d.options[2])) && (d.options.size() < 4 || validPct(d.options[3]))
+        && (d.default == null || d.default in d.options);
+    }
+    function validPct(x) { return (x is int || x is float) && x > 0 && x <= 100; }
     // settings/hours = { days: [7 × {closed:true} or {open:'HH:MM', close:'HH:MM'}], updatedAt, updatedBy }
     function validHours(d) {
       return d.keys().hasOnly(['days', 'updatedAt', 'updatedBy'])
@@ -74,13 +89,32 @@ service cloud.firestore {
     // request (validated below), only admins can read, accept or reject.
     match /appointments/{id} {
       allow read, update, delete: if can('appointments');
-      allow create: if can('appointments') || validNewAppointment(request.resource.data);
+      // Kiosk checkout: the kiosk lists today's accepted bookings (who's here to
+      // pay) and may only mark one ready to pay. Payments are recorded by the server.
+      allow read: if can('kiosk') && kioskToday(resource.data);
+      allow update: if can('kiosk') && kioskToday(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkoutAt'])
+        && request.resource.data.checkoutAt == request.time;
+      allow create: if can('appointments') || validNewAppointment(request.resource.data)
+        || (can('kiosk') && validKioskAppointment(request.resource.data));
     }
     function validNewAppointment(d) {
       return d.keys().hasOnly(['name', 'phone', 'email', 'notes', 'services', 'total', 'duration',
                                'date', 'startIdx', 'slotCount', 'timeLabel', 'slotIds', 'status', 'createdAt'])
         && d.status == 'pending'
-        && d.createdAt == request.time
+        && appointmentOk(d);
+    }
+    // The front-desk kiosk (kiosk.html) books walk-ins who are already here, so
+    // they're accepted straight away. The kiosk login can't read appointments.
+    function validKioskAppointment(d) {
+      return d.keys().hasOnly(['name', 'phone', 'email', 'notes', 'services', 'total', 'duration',
+                               'date', 'startIdx', 'slotCount', 'timeLabel', 'slotIds', 'status', 'source', 'createdAt'])
+        && d.status == 'accepted' && d.source == 'kiosk'
+        && dayOf(d.date) <= request.time + duration.value(1, 'd')   // today only (time-zone slack)
+        && appointmentOk(d);
+    }
+    function appointmentOk(d) {
+      return d.createdAt == request.time
         && d.name is string && d.name.size() > 0 && d.name.size() <= 100
         && d.phone is string && d.phone.size() >= 7 && d.phone.size() <= 30
         && (d.email == null || (d.email is string && d.email.size() <= 200))
@@ -111,6 +145,12 @@ service cloud.firestore {
         && startMin >= toMinutes(day.open) && endMin <= toMinutes(day.close);
     }
 
+    function kioskToday(a) {
+      return a.status == 'accepted'
+        && dayOf(a.date) >= request.time - duration.value(2, 'd')
+        && dayOf(a.date) <= request.time + duration.value(1, 'd');
+    }
+
     // Booked time blocks: public (no personal info) so the calendar can show
     // taken times. A visitor can only create one together with the pending
     // appointment that lists it; existing blocks can't be overwritten.
@@ -120,11 +160,11 @@ service cloud.firestore {
         getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appt)).data);
       allow update, delete: if can('appointments');
     }
-    // slots/{date}_{idx}_{seat} must belong to the pending appointment created
-    // in the same write, sit inside its time, and use a seat below capacity.
+    // slots/{date}_{idx}_{seat} must belong to the pending (or kiosk) appointment
+    // created in the same write, sit inside its time, and use a seat below capacity.
     function validNewSlot(id, s, a) {
       return s.keys().hasOnly(['date', 'idx', 'seat', 'appt'])
-        && a.status == 'pending'
+        && (a.status == 'pending' || (a.status == 'accepted' && a.get('source', '') == 'kiosk' && can('kiosk')))
         && id in a.slotIds
         && s.date is string && s.idx is int && s.seat is int
         && id == s.date + '_' + string(s.idx) + '_' + string(s.seat)

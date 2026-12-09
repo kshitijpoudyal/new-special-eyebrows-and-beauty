@@ -512,6 +512,17 @@
         </div>
         <button class="btn btn-primary self-start md:self-end">Save booking settings</button>
       </form>
+      <form id="tips-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6" novalidate>
+        <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">volunteer_activism</span><h3 class="font-serif text-xl">Kiosk tips</h3></div>
+        <p class="text-tertiary text-xs mb-5 max-w-lg">Tip buttons customers see when they pay by card at the front-desk kiosk (up to 4). Leave a box empty to drop it. The one you pick as <b>default</b> is already selected; customers can change it, choose <b>No tip</b> (if shown), or tap <b>Other</b> and type their own percentage.</p>
+        <div id="tips-rows" class="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-2xl"></div>
+        <label class="flex items-center gap-2 text-sm text-tertiary mt-5"><input type="checkbox" id="tip-show-none" class="rounded text-primary focus:ring-primary"/> Show a <b>No tip</b> button</label>
+        <label class="flex items-center gap-2 text-sm text-tertiary mt-2" id="tip-none-default-wrap"><input type="radio" name="tip-default" value="none" class="text-primary focus:ring-primary"/> No tip selected by default</label>
+        <div class="flex flex-col md:flex-row md:items-center gap-4 mt-5">
+          <button type="submit" class="btn btn-primary">Save tips</button>
+          <p id="tips-summary" class="text-tertiary text-sm"></p>
+        </div>
+      </form>
       <form id="notify-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6 flex flex-col md:flex-row md:items-end gap-6" novalidate>
         <div class="flex-1">
           <div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-primary">notifications</span><h3 class="font-serif text-xl">Notifications</h3></div>

@@ -1,0 +1,14 @@
+{
+  "name": "new-special-eyebrows-functions",
+  "private": true,
+  "description": "Kiosk card payments (Square Terminal) for kiosk.html",
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0",
+    "firebase-functions": "^7.4.0"
+  }
+}

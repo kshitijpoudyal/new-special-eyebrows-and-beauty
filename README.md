@@ -5,6 +5,7 @@ Static website (`index.html`) plus a staff-only admin page (`admin.html`) for:
 - **Appointments**: booking requests from the website are saved and their times show as taken in the calendar. Staff can accept, decline or cancel them, and customers are emailed if they left an email address.
 - **Rewards program**: sign customers up with name, phone and an optional email. Each visit adds a **punch** (every N visits earns a reward) and **points** (per $ spent, redeemable for $ off).
 - **Services & prices**: add, edit, reorder, hide or delete services. The website menu and booking form update automatically.
+- **Check-in kiosk** (`kiosk.html`): a touch screen for a tablet at the front desk. Walk-ins pick their services, take the next free time (or a later one today) and enter their name and phone. Afterwards they check out there too: pay by card on a Square Terminal, or at the counter. See [Front-desk kiosk](#front-desk-kiosk).
 
 Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is configured, the public site shows the default menu from `js/services-data.js`.
 
@@ -14,6 +15,8 @@ Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is c
 |---|---|
 | `index.html` | Public site. Loads live services from Firestore and falls back to defaults if Firebase isn't set up |
 | `admin.html`, `js/admin.js` | Staff admin: Appointments, Rewards, Services & Prices, Settings |
+| `kiosk.html`, `js/kiosk.js` | Front-desk check-in / check-out kiosk for a tablet |
+| `functions/` | Firebase Cloud Functions: kiosk card payments through Square (`functions/index.js`) |
 | `js/firebase-config.js` | **Paste your Firebase web config here** |
 | `js/email-config.js` | **Paste your email script URL here** (booking + accept/decline emails) |
 | `email-script/` | Free email sender (Google Apps Script + Gmail): copy into script.google.com |
@@ -145,16 +148,79 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - Click any problem, source or number to list just those visits. No names, phones or emails are stored in analytics.
   - Each visit also records the visitor's **IP address, approximate location** (city, region, country, internet provider) and **device details** (browser, OS, phone model where available, screen, language, time zone). Open a visit and expand **Visitor details** to see them. The IP lookup goes through [ipapi.co](https://ipapi.co) (free up to ~1,000 lookups a day), with [ipify](https://www.ipify.org) as a fallback that gives the IP only. Ad blockers sometimes block these lookups, so some visits have no IP.
   - Your own visits aren't counted: once you sign in to admin in a browser, that browser is ignored. **Delete visits older than 90 days** keeps the database small.
-- **Team** (super admin only): add staff accounts and choose which sections each one sees: Appointments, Rewards, Services & Prices, Analytics, Settings.
+- **Team** (super admin only): add staff accounts and choose which sections each one sees: Appointments, Rewards, Services & Prices, Analytics, Settings. **Kiosk** is for the front-desk tablet's login (see [Front-desk kiosk](#front-desk-kiosk)), not an admin section.
   - **Add a staff account**: enter their email and a password to create their login (or leave the password empty if the login already exists), pick sections, and click **Add account**.
   - Tap a section on an account to turn it on or off. It changes on their screen right away, and the database rules enforce it too, so hidden sections can't be reached another way.
   - **Reset password** emails them a link to choose a new password. **Remove** takes away all access.
   - A login with no sections can sign in but sees only a "No access yet" message.
   - **Login activity**: every sign-in attempt on the admin page (successful or failed, with the reason) and every password-reset request, with the IP address, approximate location and device. **Failed only** filters the list, and the count of failed attempts in the last 24 hours shows at the top. Tap an entry for full details. **Delete entries older than 90 days** clears old ones.
   - Anyone can add a *failed* entry (the person trying isn't signed in yet), so treat the list as a guide, not proof. A *successful* sign-in can only be recorded by that account itself.
+- **Settings → Kiosk tips**: up to 4 tip percentages for kiosk card checkout (e.g. 5%, 10%, 15%, 20%) and which one is already selected
+  (or *No tip*), and whether the kiosk shows a **No tip** button (when it's hidden, pick one of the tips as the default). Customers can
+  always tap *Other* and type a percentage (0–100%). Saved in Firestore (`settings/tips`).
 - **Settings**: booking capacity, **notification emails** (who gets new booking requests; empty = the list in the email script), plus reward rules (punch-card size and reward, points per $1, and points needed to redeem with their $ value).
 
-> **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics, now with IP/location/device fields), `logins` (login activity) and `private` (notification emails). Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
+> **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics, now with IP/location/device fields), `logins` (login activity), `private` (notification emails) and the front-desk kiosk. Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
+
+## Front-desk kiosk
+
+`kiosk.html` turns a tablet at the front desk into a self check-in screen (same idea as the Everest Momo ordering kiosk, but
+everything runs on this site's own Firebase project):
+
+1. **Touch to check in** → tap the services (live menu and prices from **Services & Prices**).
+2. **Next available** time today, or any later time that still fits before closing. Times follow **Store hours** and **Booking capacity**, exactly like the website.
+3. **Name and phone** → **Book it**. The customer sees their time, services and total ("You'll pay after your service").
+
+Kiosk bookings are saved **accepted** (the customer is already here), block their time on the website and in the admin calendar
+straight away, and show a **Kiosk** tag in Appointments. The kiosk only offers today's times and sends no emails.
+
+**Check out** (second button on the welcome screen): a live list of today's customers who haven't paid yet, with first name and
+last initial (e.g. *Priya S.*), reference number (shown on their check-in screen), services, and when they checked in (or
+*Booked online* / *Booked by the studio*) plus their appointment time. Phone numbers never appear. Bookings still pending aren't listed,
+and paid ones drop off. Tapping a name shows the services and total at current prices. Then:
+- **Pay with card**: they pick a tip on the kiosk (your tip buttons, *No tip*, or *Other* to type their own percentage),
+  then the total goes to the **Square Terminal** at the desk and they tap their card (the same Terminal flow as the Everest
+  Momo kiosk). The booking shows **Paid $X + $Y tip** in admin once Square confirms it.
+- **Pay at the counter**: the booking shows **Ready to pay** in admin, with a pop-up for whoever has admin open.
+
+The kiosk login can read only today's accepted bookings (not other days, pending requests or rewards members), can only mark one
+*ready to pay*, and only the server can mark one paid.
+
+### Square card payments (setup)
+
+Payments run in Firebase Cloud Functions (`functions/`), which keep the Square access token off the tablet. Prices are taken from
+**Services & Prices** on the server, never from the tablet. Cloud Functions need the Firebase **Blaze** (pay-as-you-go) plan.
+
+1. In the [Square Developer Console](https://developer.squareup.com/apps), create an app and note its **access token** and **Location ID**
+   (Sandbox first, then Production). Pair the Square Terminal and note its **device ID**. In Sandbox, Square's test Terminal
+   `9fa747a2-25ff-48ee-b078-04381f7c828f` approves payments under $25 by itself.
+2. Copy `functions/.env.example` to `functions/.env` and fill in `SQUARE_ENVIRONMENT`, `SQUARE_LOCATION_ID` and `SQUARE_TERMINAL_DEVICE_ID`.
+3. Store the token as a secret, then deploy:
+   ```bash
+   firebase functions:secrets:set SQUARE_ACCESS_TOKEN
+   ```
+   ```bash
+   cd functions && npm install && cd .. && firebase deploy --only functions
+   ```
+4. Until Square is set up, **Pay with card** says card payments aren't set up and offers **Pay at the counter**.
+
+There's no tax line (salon services aren't taxed here). Tips are chosen on the kiosk, so the Terminal's own tip screen is off:
+the tablet sends only the percentage, and the server works out the tip and adds it to the Square order as a *Tip (15%)* charge. Square's own logs and the Firebase
+console (*Functions → Logs*) show every payment and any Square error.
+
+**Setup (once per tablet):**
+1. Re-publish `firestore.rules` (it adds the kiosk rules).
+2. In admin → **Team**, add a login for the tablet (e.g. `kiosk@yourdomain.com` with a password) and turn on **Kiosk** only.
+   The kiosk login can add today's check-ins and nothing else: it can't see appointments, rewards members or any admin section.
+3. On the tablet, open `/kiosk.html`, sign in with that login and tap **Start kiosk**. It stays signed in.
+4. Lock the tablet to the page: iPad **Guided Access** (Settings → Accessibility), Android **App pinning**, or add it to the home screen first so it opens full-screen.
+
+**On the tablet:**
+- If nobody touches the screen for 90 seconds it asks "Need more time?", then clears the check-in. The confirmation screen returns to the start after 20 seconds.
+- Changes to services, prices and hours are picked up between customers.
+- **Staff menu:** tap the four corners in turn (top left, top right, bottom right, bottom left), then enter the kiosk password to sign out. **Reload** refreshes the page.
+- To test with the emulator: `http://localhost:5500/kiosk.html?emulator`. In the emulator no Square calls are made: **Pay with card**
+  shows a **simulated card reader** with *Decline*, *Approve + $5 tip* and *Approve* buttons.
 
 ## Privacy
 
@@ -163,7 +229,10 @@ IP addresses and device details count as personal data in many places (e.g. GDPR
 ## Local testing with the emulator (optional)
 
 ```bash
-firebase emulators:start --only firestore,auth --project demo-salon
+cd functions && npm install && cd ..
+```
+```bash
+firebase emulators:start --only firestore,auth,functions --project new-special-eyebrows
 ```
 ```bash
 python3 -m http.server 5500
