@@ -88,7 +88,7 @@ The website only sends the booking's ID. The script looks the booking up in Fire
 **Setup (about 5 minutes):**
 1. Sign in to <https://script.google.com> with **the same Google account that owns the Firebase project** and click **New project**.
 2. Replace the contents of `Code.gs` with `email-script/Code.gs` from this repo.
-   At the top, `OWNER_EMAILS` is the fallback list of inboxes that receive new requests. You can change who gets them anytime in **admin → Settings → Notifications** without touching the script. Optionally set `ADMIN_URL`.
+   At the top, `OWNER_EMAILS` is the fallback list of inboxes that receive new requests. You can change who gets them anytime in **admin → Settings → Bookings → Notification emails** without touching the script. Optionally set `ADMIN_URL`.
 3. Click ⚙ **Project Settings** and tick **Show "appsscript.json" manifest file in editor**.
    Then back in the editor, replace `appsscript.json` with `email-script/appsscript.json`.
 4. Select the `testSetup` function and click **▶ Run**. Allow the permissions it asks for: Gmail sending, external requests and Firestore.
@@ -121,14 +121,14 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - Each card has Call / Text / Email links. If the phone number belongs to a rewards member, a tag opens their rewards card.
 - **What customers see after booking**: a confirmation screen with their date, time, services, total and a short reference number, what happens next, buttons to add it to Google Calendar or Apple / Outlook (.ics, with a 2-hour reminder), directions and the phone number.
 - **How times are blocked**
-  - **Settings → Store hours** sets the opening and closing time for each day (or marks it closed). It's saved in Firestore (`settings/hours`) and used for the **Hours** section of the website, the booking calendar (closed days can't be picked) and the admin calendar.
+  - **Settings → Website → Store hours** sets the opening and closing time for each day (or marks it closed). It's saved in Firestore (`settings/hours`) and used for the **Hours** section of the website, the booking calendar (closed days can't be picked) and the admin calendar.
   - The website offers 30-minute start times from opening; a booking has to finish by closing. Until store hours are saved, the defaults in `js/services-data.js` are used (Mon–Sat 11:00 AM – 7:00 PM, Sunday closed, from the Google Maps listing).
   - Changing the hours doesn't move or cancel bookings already made; they still show in the admin calendar.
   - A request blocks enough 30-minute slots to cover the total duration of the services picked. For example, a 60-min Luxe Facial at 10:00 blocks 10:00 and 10:30.
   - **Pending and accepted** requests block their time. **Declined and cancelled** ones release it.
-  - **Settings → Booking** sets how many customers you can take at the same time. A time is unavailable once that many bookings overlap it.
+  - **Settings → Bookings → Booking capacity** sets how many customers you can take at the same time. A time is unavailable once that many bookings overlap it.
   - If two people pick the same last spot at the same moment, the second is asked to choose another time.
-- **Settings → Social media**: add up to 5 links (Instagram, Facebook, TikTok, YouTube, X, Threads, Pinterest, Snapchat, WhatsApp, Google reviews, Yelp or any other web address). Paste a link and the platform is picked for you; use the arrows to set the order. They're saved in Firestore (`settings/social`) and shown as icons in the **Contact** section and the footer of the website. With no links saved, both spots stay hidden.
+- **Settings → Website → Social media**: add up to 5 links (Instagram, Facebook, TikTok, YouTube, X, Threads, Pinterest, Snapchat, WhatsApp, Google reviews, Yelp or any other web address). Paste a link and the platform is picked for you; use the arrows to set the order. They're saved in Firestore (`settings/social`) and shown as icons in the **Contact** section and the footer of the website. With no links saved, both spots stay hidden.
 
 - **Rewards**
   - **New**: sign up a member (name, phone, optional email). The phone number is the unique ID, so duplicates are blocked.
@@ -155,10 +155,14 @@ The **Staff Login** link is in the site footer, or go to `/admin.html`.
   - A login with no sections can sign in but sees only a "No access yet" message.
   - **Login activity**: every sign-in attempt on the admin page (successful or failed, with the reason) and every password-reset request, with the IP address, approximate location and device. **Failed only** filters the list, and the count of failed attempts in the last 24 hours shows at the top. Tap an entry for full details. **Delete entries older than 90 days** clears old ones.
   - Anyone can add a *failed* entry (the person trying isn't signed in yet), so treat the list as a guide, not proof. A *successful* sign-in can only be recorded by that account itself.
-- **Settings → Kiosk tips**: up to 4 tip percentages for kiosk card checkout (e.g. 5%, 10%, 15%, 20%) and which one is already selected
+- **Settings → Kiosk → Kiosk tips**: up to 4 tip percentages for kiosk card checkout (e.g. 5%, 10%, 15%, 20%) and which one is already selected
   (or *No tip*), and whether the kiosk shows a **No tip** button (when it's hidden, pick one of the tips as the default). Customers can
   always tap *Other* and type a percentage (0–100%). Saved in Firestore (`settings/tips`).
-- **Settings**: booking capacity, **notification emails** (who gets new booking requests; empty = the list in the email script), plus reward rules (punch-card size and reward, points per $1, and points needed to redeem with their $ value).
+- **Settings** is split into four groups (the switcher at the top remembers the last one you opened); each card shows what's live now and has its own **Save**:
+  - **Website**: store hours and social media links.
+  - **Bookings**: booking capacity and **notification emails** (who gets new booking requests; empty = the list in the email script).
+  - **Kiosk**: kiosk tips.
+  - **Rewards**: punch-card size and reward, points per $1, and points needed to redeem with their $ value.
 
 > **Updating from an earlier version?** Re-publish `firestore.rules`, because it now includes rules for `appointments`, `slots`, `visits` (analytics, now with IP/location/device fields), `logins` (login activity), `private` (notification emails) and the front-desk kiosk. Also open **Services & Prices** and set a duration for each service (services without one count as 30 min).
 

@@ -99,6 +99,12 @@
   .seg button { display:inline-flex; align-items:center; gap:.35rem; padding:.45rem .95rem; border-radius:9999px; font-size:.75rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#7d4c6f; transition:background .2s, color .2s; }
   .seg button:hover:not(.on) { background:#eae8e6; }
   .seg button.on { background:#fff; color:#a82a55; box-shadow:0 2px 8px rgba(27,28,27,.08); }
+  /* Settings groups: one row of four equal buttons on phones */
+  @media (max-width:767px) {
+    #settings-view { display:grid; grid-template-columns:repeat(4,1fr); width:100%; }
+    #settings-view button { justify-content:center; padding:.55rem .2rem; letter-spacing:.03em; }
+    #settings-view .material-symbols-outlined { display:none; }
+  }
   .schip .cnt:not(:empty) { display:inline-flex; min-width:1.2rem; height:1.2rem; padding:0 .3rem; align-items:center; justify-content:center; border-radius:9999px; background:rgba(119,90,25,.15); font-size:.65rem; font-weight:700; margin-left:.2rem; }
 
   /* Stat cards */
@@ -475,82 +481,105 @@
 
     <!-- ===== SETTINGS TAB ===== -->
     <section id="tab-settings" hidden>
-      <div class="mb-6">
-        <span class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-2 block">Studio</span>
-        <h2 class="font-serif text-3xl md:text-4xl text-on-background">Settings</h2>
+      <div class="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4 max-w-3xl">
+        <div>
+          <span class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-2 block">Studio</span>
+          <h2 class="font-serif text-3xl md:text-4xl text-on-background">Settings</h2>
+        </div>
+        <div id="settings-view" class="seg self-start md:self-auto" role="group" aria-label="Settings group">
+          <button type="button" data-group="website" class="on" aria-pressed="true"><span class="material-symbols-outlined" style="font-size:18px">language</span>Website</button>
+          <button type="button" data-group="bookings" aria-pressed="false"><span class="material-symbols-outlined" style="font-size:18px">event_available</span>Bookings</button>
+          <button type="button" data-group="kiosk" aria-pressed="false"><span class="material-symbols-outlined" style="font-size:18px">tablet</span>Kiosk</button>
+          <button type="button" data-group="rewards" aria-pressed="false"><span class="material-symbols-outlined" style="font-size:18px">loyalty</span>Rewards</button>
+        </div>
       </div>
-      <form id="hours-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6" novalidate>
+
+      <!-- Website: what visitors see -->
+      <div data-settings-group="website" class="space-y-6">
+      <form id="hours-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom max-w-3xl" novalidate>
         <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">schedule</span><h3 class="font-serif text-xl">Store hours</h3></div>
-        <p class="text-tertiary text-xs mb-4 max-w-lg">Shown in the Hours section of the website. Customers can book times that start at opening and finish by closing. Untick a day to close it.</p>
+        <p class="text-tertiary text-sm mb-5 max-w-xl">Shown in the Hours section of the website. Customers can book times that start at opening and finish by closing. Untick a day to close it.</p>
         <div id="hours-rows"></div>
-        <div class="flex flex-col md:flex-row md:items-center gap-4 mt-5">
-          <div class="flex gap-3">
-            <button type="submit" class="btn btn-primary">Save store hours</button>
-            <button type="button" id="hours-reset" class="btn btn-soft">Undo changes</button>
-          </div>
+        <div class="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-3 mt-6 pt-5 border-t border-outline-variant/30">
           <p id="hours-summary" class="text-tertiary text-sm"></p>
+          <div class="flex gap-3 shrink-0"><button type="button" id="hours-reset" class="btn btn-soft">Undo</button><button type="submit" class="btn btn-primary">Save</button></div>
         </div>
       </form>
-      <form id="social-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6" novalidate>
+      <form id="social-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom max-w-3xl" novalidate>
         <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">share</span><h3 class="font-serif text-xl">Social media</h3></div>
-        <p class="text-tertiary text-xs mb-4 max-w-lg">Up to 5 links, shown as icons in the Contact section and the footer of the website, in this order. Paste a link and the platform is picked for you.</p>
+        <p class="text-tertiary text-sm mb-5 max-w-xl">Up to 5 links, shown as icons in the Contact section and the footer of the website, in this order. Paste a link and the platform is picked for you.</p>
         <div id="social-rows"></div>
         <button type="button" id="social-add" class="btn btn-soft mt-3"><span class="material-symbols-outlined" style="font-size:1.1rem">add</span>Add link</button>
-        <div class="flex flex-col md:flex-row md:items-center gap-4 mt-5">
-          <div class="flex gap-3">
-            <button type="submit" class="btn btn-primary">Save social links</button>
-            <button type="button" id="social-reset" class="btn btn-soft">Undo changes</button>
-          </div>
+        <div class="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-3 mt-6 pt-5 border-t border-outline-variant/30">
           <p id="social-summary" class="text-tertiary text-sm"></p>
+          <div class="flex gap-3 shrink-0"><button type="button" id="social-reset" class="btn btn-soft">Undo</button><button type="submit" class="btn btn-primary">Save</button></div>
         </div>
       </form>
-      <form id="booking-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6 flex flex-col md:flex-row md:items-end gap-6" novalidate>
-        <div class="flex-1">
-          <div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-primary">event_available</span><h3 class="font-serif text-xl">Booking</h3></div>
-          <div class="e-group max-w-xs"><label class="e-label mb-1" for="set-capacity">Customers you can take at the same time</label><input id="set-capacity" class="e-input" type="number" min="1" max="20" step="1" required/></div>
-          <p class="text-tertiary text-xs mt-3 max-w-lg">A time shows as unavailable on the website once this many pending or accepted bookings overlap it. Declining or cancelling a booking frees its time.</p>
+      </div>
+
+      <!-- Bookings: how requests come in -->
+      <div data-settings-group="bookings" class="space-y-6" hidden>
+      <form id="booking-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom max-w-3xl" novalidate>
+        <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">event_available</span><h3 class="font-serif text-xl">Booking capacity</h3></div>
+        <p class="text-tertiary text-sm mb-5 max-w-xl">A time shows as unavailable on the website once this many pending or accepted bookings overlap it. Declining or cancelling a booking frees its time.</p>
+        <div class="e-group max-w-xs"><label class="e-label mb-1" for="set-capacity">Customers you can take at the same time</label><input id="set-capacity" class="e-input" type="number" min="1" max="20" step="1" required/></div>
+        <div class="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-3 mt-6 pt-5 border-t border-outline-variant/30">
+          <p id="booking-summary" class="text-tertiary text-sm"></p>
+          <div class="flex gap-3 shrink-0"><button type="submit" class="btn btn-primary">Save</button></div>
         </div>
-        <button class="btn btn-primary self-start md:self-end">Save booking settings</button>
       </form>
-      <form id="tips-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6" novalidate>
+      <form id="notify-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom max-w-3xl" novalidate>
+        <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">notifications</span><h3 class="font-serif text-xl">Notification emails</h3></div>
+        <p class="text-tertiary text-sm mb-5 max-w-xl">Every address here is emailed when a customer requests a booking, and customers' replies go to them too. One per line (or separated by commas). Leave empty to use the addresses set in the email script.</p>
+        <div class="e-group max-w-lg"><label class="e-label mb-1" for="set-owner-emails">Emails that get new booking requests</label><textarea id="set-owner-emails" class="e-input" rows="3" placeholder="one email per line"></textarea></div>
+        <div class="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-3 mt-6 pt-5 border-t border-outline-variant/30">
+          <p id="notify-summary" class="text-tertiary text-sm"></p>
+          <div class="flex gap-3 shrink-0"><button type="submit" class="btn btn-primary">Save</button></div>
+        </div>
+      </form>
+      </div>
+
+      <!-- Kiosk: the front-desk tablet -->
+      <div data-settings-group="kiosk" class="space-y-6" hidden>
+      <form id="tips-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom max-w-3xl" novalidate>
         <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">volunteer_activism</span><h3 class="font-serif text-xl">Kiosk tips</h3></div>
-        <p class="text-tertiary text-xs mb-5 max-w-lg">Tip buttons customers see when they pay by card at the front-desk kiosk (up to 4). Leave a box empty to drop it. The one you pick as <b>default</b> is already selected; customers can change it, choose <b>No tip</b> (if shown), or tap <b>Other</b> and type their own percentage.</p>
-        <div id="tips-rows" class="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-2xl"></div>
+        <p class="text-tertiary text-sm mb-5 max-w-xl">Tip buttons customers see when they pay by card at the front-desk kiosk (up to 4). Leave a box empty to drop it. The one you pick as <b>default</b> is already selected; customers can change it, choose <b>No tip</b> (if shown), or tap <b>Other</b> and type their own percentage.</p>
+        <div id="tips-rows" class="grid grid-cols-2 md:grid-cols-4 gap-4"></div>
         <label class="flex items-center gap-2 text-sm text-tertiary mt-5"><input type="checkbox" id="tip-show-none" class="rounded text-primary focus:ring-primary"/> Show a <b>No tip</b> button</label>
         <label class="flex items-center gap-2 text-sm text-tertiary mt-2" id="tip-none-default-wrap"><input type="radio" name="tip-default" value="none" class="text-primary focus:ring-primary"/> No tip selected by default</label>
-        <div class="flex flex-col md:flex-row md:items-center gap-4 mt-5">
-          <button type="submit" class="btn btn-primary">Save tips</button>
+        <div class="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-3 mt-6 pt-5 border-t border-outline-variant/30">
           <p id="tips-summary" class="text-tertiary text-sm"></p>
+          <div class="flex gap-3 shrink-0"><button type="submit" class="btn btn-primary">Save</button></div>
         </div>
       </form>
-      <form id="notify-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom mb-6 flex flex-col md:flex-row md:items-end gap-6" novalidate>
-        <div class="flex-1">
-          <div class="flex items-center gap-3 mb-4"><span class="material-symbols-outlined text-primary">notifications</span><h3 class="font-serif text-xl">Notifications</h3></div>
-          <div class="e-group max-w-lg"><label class="e-label mb-1" for="set-owner-emails">Emails that get new booking requests</label><textarea id="set-owner-emails" class="e-input" rows="3" placeholder="one email per line"></textarea></div>
-          <p class="text-tertiary text-xs mt-3 max-w-lg">One per line (or separated by commas). Every address here is emailed when a customer requests a booking, and customers' replies go to them too. Leave empty to use the addresses set in the email script.</p>
-        </div>
-        <button class="btn btn-primary self-start md:self-end">Save notification emails</button>
-      </form>
-      <p class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-4">Rewards</p>
-      <form id="settings-form" class="grid grid-cols-1 md:grid-cols-2 gap-6" novalidate>
-        <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom space-y-6">
-          <div class="flex items-center gap-3"><span class="material-symbols-outlined text-primary">confirmation_number</span><h3 class="font-serif text-xl">Visit punch card</h3></div>
-          <div class="e-group"><label class="e-label mb-1" for="set-visits">Visits needed for a reward</label><input id="set-visits" class="e-input" type="number" min="1" step="1" required/></div>
-          <div class="e-group"><label class="e-label mb-1" for="set-visit-text">Reward</label><input id="set-visit-text" class="e-input" required/></div>
-        </div>
-        <div class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom space-y-6">
-          <div class="flex items-center gap-3"><span class="material-symbols-outlined text-primary">stars</span><h3 class="font-serif text-xl">Points</h3></div>
-          <div class="e-group"><label class="e-label mb-1" for="set-ppd">Points earned per $1 spent</label><input id="set-ppd" class="e-input" type="number" min="0" step="0.1" required/></div>
-          <div class="grid grid-cols-2 gap-6">
-            <div class="e-group"><label class="e-label mb-1" for="set-rp">Points to redeem</label><input id="set-rp" class="e-input" type="number" min="1" step="1" required/></div>
-            <div class="e-group"><label class="e-label mb-1" for="set-rv">Worth ($ off)</label><input id="set-rv" class="e-input" type="number" min="0" step="0.01" required/></div>
+      </div>
+
+      <!-- Rewards: punch card and points (one settings/rewards doc, one Save) -->
+      <div data-settings-group="rewards" class="space-y-6" hidden>
+      <form id="settings-form" class="bg-surface-container-lowest rounded-[2rem] p-6 md:p-8 ambient-bloom max-w-3xl" novalidate>
+        <div class="flex items-center gap-3 mb-2"><span class="material-symbols-outlined text-primary">loyalty</span><h3 class="font-serif text-xl">Rewards rules</h3></div>
+        <p class="text-tertiary text-sm mb-5 max-w-xl">How rewards members earn a free visit and collect points they can redeem for money off.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div class="space-y-5">
+            <h4 class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-secondary"><span class="material-symbols-outlined" style="font-size:18px">confirmation_number</span>Visit punch card</h4>
+            <div class="e-group"><label class="e-label mb-1" for="set-visits">Visits needed for a reward</label><input id="set-visits" class="e-input" type="number" min="1" step="1" required/></div>
+            <div class="e-group"><label class="e-label mb-1" for="set-visit-text">Reward</label><input id="set-visit-text" class="e-input" required/></div>
+          </div>
+          <div class="space-y-5">
+            <h4 class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-secondary"><span class="material-symbols-outlined" style="font-size:18px">stars</span>Points</h4>
+            <div class="e-group"><label class="e-label mb-1" for="set-ppd">Points earned per $1 spent</label><input id="set-ppd" class="e-input" type="number" min="0" step="0.1" required/></div>
+            <div class="grid grid-cols-2 gap-6">
+              <div class="e-group"><label class="e-label mb-1" for="set-rp">Points to redeem</label><input id="set-rp" class="e-input" type="number" min="1" step="1" required/></div>
+              <div class="e-group"><label class="e-label mb-1" for="set-rv">Worth ($ off)</label><input id="set-rv" class="e-input" type="number" min="0" step="0.01" required/></div>
+            </div>
           </div>
         </div>
-        <div class="md:col-span-2 flex items-center gap-4">
-          <button class="btn btn-primary">Save rules</button>
+        <div class="flex flex-col-reverse md:flex-row md:items-center md:justify-between gap-3 mt-6 pt-5 border-t border-outline-variant/30">
           <p id="settings-summary" class="text-tertiary text-sm"></p>
+          <div class="flex gap-3 shrink-0"><button type="submit" class="btn btn-primary">Save</button></div>
         </div>
       </form>
+      </div>
     </section>
   </main>
 </div>
