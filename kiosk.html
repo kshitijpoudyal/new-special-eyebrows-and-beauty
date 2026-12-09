@@ -143,6 +143,20 @@
 
   .k-cash-icon { font-size: 56px; color: var(--k-green); }
 
+  /* Merch on the bill */
+  .k-merch-head { margin-top:.6rem; padding-top:.6rem; border-top:1px solid rgba(221,191,196,.5); font-size:.7rem; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color: var(--k-muted); }
+  .k-merch-x { width: 28px; height: 28px; border-radius: 999px; display: inline-grid; place-items: center; color: var(--k-muted); vertical-align: middle; }
+  .k-merch-x .material-symbols-outlined { font-size: 18px; }
+  .k-merch-dialog { width: min(820px, 100%); max-height: calc(100dvh - 3rem); overflow-y: auto; }
+  .k-merch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1rem; width: 100%; }
+  .k-merch-card { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; padding: .75rem; border-radius: 1.25rem; background: var(--k-soft); text-align: left; }
+  .k-merch-card:disabled { opacity: .45; }
+  .k-merch-card b { color: var(--k-ink); }
+  .k-merch-card span:last-child { color: var(--k-pink); font-weight: 700; }
+  .k-merch-img { width: 100%; aspect-ratio: 1; border-radius: 1rem; overflow: hidden; background: var(--k-soft2); display: grid; place-items: center; color: #dcc0c6; margin-bottom: .35rem; }
+  .k-merch-img img { width: 100%; height: 100%; object-fit: cover; }
+  .k-merch-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; width: 100%; }
+
   /* Checkout list */
   .k-guests { display: flex; flex-direction: column; gap: .75rem; width: min(820px, 100%); }
   .k-guest { display: flex; align-items: center; gap: 1.25rem; width: 100%; min-height: 88px; padding: 1rem 1.25rem 1rem 1.5rem; border-radius: 1.5rem;
@@ -247,6 +261,7 @@
   <button class="k-corner" data-c="3" aria-hidden="true" tabindex="-1"></button>
 
   <script src="js/services-data.js"></script>
+  <script src="js/shop-common.js"></script>
   <script type="module" src="js/kiosk.js"></script>
 </body>
 </html>

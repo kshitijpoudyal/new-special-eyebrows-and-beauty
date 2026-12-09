@@ -1,0 +1,21 @@
+rules_version = '2';
+// Firebase Storage: product photos for the shop (uploaded in admin → Shop → Products).
+// Anyone can view them; only staff with the Shop section (admin → Team) can upload or delete.
+// Keep the super admin email the same as in firestore.rules.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /products/{productId}/{file} {
+      allow read: if true;
+      allow delete: if canShop();
+      allow create, update: if canShop()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+  function canShop() {
+    return request.auth != null && request.auth.token.email is string
+      && (request.auth.token.email == 'admin@eyebrows.com'
+          || (firestore.exists(/databases/(default)/documents/access/$(request.auth.token.email))
+              && firestore.get(/databases/(default)/documents/access/$(request.auth.token.email)).data.get('features', {}).get('shop', false) == true));
+  }
+}

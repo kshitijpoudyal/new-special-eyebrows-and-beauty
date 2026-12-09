@@ -164,6 +164,7 @@
     </a>
     <div class="hidden md:flex items-center space-x-10">
       <a href="#services" data-nav="services" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Services</a>
+      <a href="shop.html" data-shop-link class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Shop</a>
       <a href="#about" data-nav="about" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">About</a>
       <a href="#contact" data-nav="contact" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Contact</a>
     </div>
@@ -188,6 +189,7 @@
     </div>
     <nav class="flex flex-col px-6 py-2 gap-0">
       <a onclick="toggleMenu()" href="#services" class="py-4 font-serif text-2xl text-on-background hover:text-primary transition-colors" style="border-bottom:1px solid rgba(221,191,196,0.15)">Services</a>
+      <a href="shop.html" data-shop-link class="py-4 font-serif text-2xl text-on-background hover:text-primary transition-colors" style="border-bottom:1px solid rgba(221,191,196,0.15)">Shop</a>
       <a onclick="toggleMenu()" href="#about"    class="py-4 font-serif text-2xl text-on-background hover:text-primary transition-colors" style="border-bottom:1px solid rgba(221,191,196,0.15)">About</a>
       <a onclick="toggleMenu()" href="#contact"  class="py-4 font-serif text-2xl text-on-background hover:text-primary transition-colors">Contact</a>
     </nav>
@@ -416,6 +418,7 @@
     <div class="flex flex-col space-y-3">
       <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-3">Explore</h4>
       <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#services">Services &amp; Prices</a>
+      <a data-shop-link class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="shop.html">Shop</a>
       <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#about">About</a>
       <button type="button" onclick="openModal()" class="text-left text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit">Book Online</button>
     </div>
@@ -1192,6 +1195,8 @@ function toggleMenu(){
   mark('top');
 })();
 document.getElementById('yr').textContent=new Date().getFullYear();
+// index.html#book (e.g. "Book Now" on the shop page) opens the booking form.
+if(location.hash==='#book') setTimeout(()=>openModal(),300);
 
 // ---- Live validation step 3 ----
 ['inp-name','inp-phone','inp-email'].forEach(id=>{
@@ -1271,6 +1276,11 @@ if (db) {
       if (list.length) window.renderReviews(list);
     })
     .catch((err) => console.warn('Could not load reviews; showing defaults.', err));
+
+  // Shop links follow admin → Shop → Settings → "Show the shop on the website".
+  getDoc(doc(db, 'settings', 'shop'))
+    .then((snap) => { if (snap.exists() && snap.data().website === false) document.querySelectorAll('[data-shop-link]').forEach((a) => { a.hidden = true; }); })
+    .catch(() => {});
 
   // Social media links (admin → Settings → Social media).
   getDoc(doc(db, 'settings', 'social'))

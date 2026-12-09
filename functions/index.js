@@ -15,31 +15,18 @@
 // In the Firebase emulator, or with SQUARE_SIMULATE=true, no Square calls are made: the kiosk
 // shows a simulated card reader with Approve / Decline buttons instead.
 import { randomUUID } from 'node:crypto';
-import { initializeApp } from 'firebase-admin/app';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { defineSecret } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
+import { db, SUPER_ADMIN, SIMULATE, opts, salonToday, squareConfig, squareFetch, cancelUnpaidOrder, phoneDigits } from './lib.js';
+import { priceCart, readStock, recordKioskSale, shopSettings, orderRef as kioskOrderRef } from './shop.js';
 
-initializeApp();
-const db = getFirestore();
-const SQUARE_ACCESS_TOKEN = defineSecret('SQUARE_ACCESS_TOKEN');
+export { shopQuote, shopCheckout, shopOrderStatus, shopSimulatePay, shopCancelOrder, shopRecordSale } from './shop.js';
 
-// Must match isSuper() in firestore.rules and SUPER_ADMIN in js/admin.js.
-const SUPER_ADMIN = 'admin@eyebrows.com';
-const SALON_TZ = 'America/New_York';
-const SQUARE_VERSION = '2026-09-16';
-const SIMULATE = process.env.FUNCTIONS_EMULATOR === 'true' || process.env.SQUARE_SIMULATE === 'true';
 const APPT_ID = /^[A-Za-z0-9]{1,40}$/;
 const MAX_TIP_PERCENT = 100;   // same as window.MAX_TIP_PERCENT in js/services-data.js
 // Same as window.DEFAULT_REWARDS in js/services-data.js, used until admin saves settings/rewards.
 const DEFAULT_REWARDS = { pointsPerDollar: 1, visitsForReward: 10, visitRewardText: 'Free eyebrow threading' };
-const opts = { secrets: [SQUARE_ACCESS_TOKEN], cors: true };
-
-/** The studio's date as 'YYYY-MM-DD'. */
-function salonToday() {
-  return new Date().toLocaleDateString('en-CA', { timeZone: SALON_TZ });
-}
 
 async function requireKiosk(auth) {
   const email = String(auth?.token?.email || '').toLowerCase();
@@ -60,6 +47,14 @@ async function kioskAppointment(apptId) {
   return { ref, a };
 }
 
+/** Merch added to the bill on the kiosk ("Add products"), priced from the shop: { lines, subtotal }. No tip on these. */
+async function kioskProducts(data) {
+  if (!Array.isArray(data?.products) || !data.products.length) return { lines: [], subtotal: 0 };
+  if ((await shopSettings()).kiosk === false) throw new HttpsError('failed-precondition', 'Products can’t be added at the kiosk right now. Please ask at the front desk.');
+  const { lines, subtotal } = await priceCart(data.products, { fulfilment: 'instore' });
+  return { lines, subtotal };
+}
+
 /** Line items in cents from the current price list. Services no longer on it can't be charged here. */
 async function lineItems(a) {
   const ids = (a.services || []).map((s) => s.id).filter((id) => typeof id === 'string' && id);
@@ -72,60 +67,10 @@ async function lineItems(a) {
   });
 }
 
-function squareConfig() {
-  const config = {
-    accessToken: SQUARE_ACCESS_TOKEN.value(),
-    environment: process.env.SQUARE_ENVIRONMENT === 'production' ? 'production' : 'sandbox',
-    locationId: process.env.SQUARE_LOCATION_ID,
-    deviceId: process.env.SQUARE_TERMINAL_DEVICE_ID,
-  };
-  const missing = ['accessToken', 'locationId', 'deviceId'].filter((k) => !config[k]);
-  if (missing.length) {
-    logger.error('Square is not configured', { missing });
-    throw new HttpsError('failed-precondition', 'Card payments aren’t set up yet. Please pay at the counter.');
-  }
-  return config;
-}
-
-async function squareFetch(config, path, { method = 'GET', body } = {}) {
-  const base = config.environment === 'production' ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com';
-  const res = await fetch(base + path, {
-    method,
-    headers: { Authorization: `Bearer ${config.accessToken}`, 'Square-Version': SQUARE_VERSION, 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    logger.error('Square API call failed', { path, status: res.status, errors: data.errors });
-    throw new Error(data.errors?.[0]?.detail || `Square returned ${res.status}`);
-  }
-  return data;
-}
-
-/** Cancels an order whose Terminal checkout was cancelled, so it doesn't sit open in Square. */
-async function cancelUnpaidOrder(config, orderId) {
-  try {
-    const { order } = await squareFetch(config, `/v2/orders/${orderId}`);
-    if (order.state !== 'OPEN') return;
-    await squareFetch(config, `/v2/orders/${orderId}`, {
-      method: 'PUT',
-      body: { idempotency_key: randomUUID(), order: { location_id: order.location_id, version: order.version, state: 'CANCELED' } },
-    });
-  } catch (err) {
-    logger.warn('Could not cancel unpaid order', { orderId, message: err.message });
-  }
-}
-
-/** 10-digit US phone (the rewards member id), or null. Same as normPhone in js/admin.js. */
-function phoneDigits(v) {
-  let d = String(v || '').replace(/\D/g, '');
-  if (d.length === 11 && d[0] === '1') d = d.slice(1);
-  return d.length === 10 ? d : null;
-}
-
 /**
  * Marks the appointment paid, accepts it if it was still pending, and records the visit for a
- * rewards member (one punch + points on the services amount, not the tip). Runs once per
+ * rewards member (one punch + points on the amount, services and merch, not the tip). Merch on the
+ * bill comes off the stock and is saved as an in-store order. Runs once per
  * appointment. `cash` = { amount, tip, tipPercent, by } records a cash payment instead of finishing
  * the card one. Returns the rewards result for the kiosk, or null for non-members.
  */
@@ -139,10 +84,13 @@ async function finalizePaid(ref, paymentId, cash = null) {
     const memberId = phoneDigits(a.phone);
     const memberRef = memberId && db.doc(`members/${memberId}`);
     const member = memberRef && (await tx.get(memberRef));
+    const products = p.products || [];
+    const saleRef = products.length ? kioskOrderRef() : null;
+    const takeStock = products.length ? await readStock(tx, products, { reason: 'kiosk', order: saleRef, by: 'kiosk' }) : null;   // reads before any write
     const update = {
       ...(cash
         ? { payment: { status: 'paid', method: 'cash', amount: cash.amount, tip: cash.tip, tipPercent: cash.tipPercent,
-            startedBy: cash.by, paidAt: FieldValue.serverTimestamp() } }
+            products, startedBy: cash.by, paidAt: FieldValue.serverTimestamp() } }
         : { 'payment.status': 'paid', 'payment.paymentId': paymentId || null,
             'payment.paidAt': FieldValue.serverTimestamp(), 'payment.method': 'card' }),
       // A request paid at the kiosk was clearly honoured. (Its time isn't blocked: it's now or past.)
@@ -165,13 +113,17 @@ async function finalizePaid(ref, paymentId, cash = null) {
         lastVisit: FieldValue.serverTimestamp(),
       });
       tx.set(memberRef.collection('history').doc(), {
-        type: 'visit', amount, pointsDelta: earned, services: (a.services || []).map((x) => x.name),
+        type: 'visit', amount, pointsDelta: earned, services: [...(a.services || []).map((x) => x.name), ...products.map((l) => l.name)],
         note: 'Kiosk checkout', at: FieldValue.serverTimestamp(),
       });
       rewards = { earned, points: (m.points || 0) + earned, punches, visitsForReward: N, rewardEarned, rewardText: rules.visitRewardText };
     }
     if (cash) update.payment.rewards = rewards; else update['payment.rewards'] = rewards;
     tx.update(ref, update);
+    if (takeStock) {   // merch: off the shelf, and into admin → Shop → Orders as an in-store sale
+      takeStock();
+      recordKioskSale(tx, { appt: a, apptId: ref.id, lines: products, method: cash ? 'cash' : 'card', ref: saleRef });
+    }
     return rewards;
   });
 }
@@ -190,13 +142,15 @@ export const kioskPay = onCall(opts, async (req) => {
   if (a.payment?.status === 'paid') throw new HttpsError('already-exists', 'This booking is already paid.');
   const pct = tipPercent(req.data?.tipPercent);
   const items = await lineItems(a);
-  const amount = items.reduce((t, i) => t + i.cents, 0);
-  const tip = Math.round(amount * pct / 100);
+  const services = items.reduce((t, i) => t + i.cents, 0);
+  const merch = await kioskProducts(req.data);
+  const amount = services + merch.subtotal;
+  const tip = Math.round(services * pct / 100);   // tips are on services, not merch
   const ticket = `${a.name} · ${a.timeLabel}`;
 
   let payment;
   if (SIMULATE) {
-    payment = { status: 'pending', simulated: true, checkoutId: `sim_${randomUUID()}`, orderId: null, amount, tip, tipPercent: pct };
+    payment = { status: 'pending', simulated: true, checkoutId: `sim_${randomUUID()}`, orderId: null, amount, tip, tipPercent: pct, products: merch.lines };
   } else {
     const config = squareConfig();
     try {
@@ -209,7 +163,10 @@ export const kioskPay = onCall(opts, async (req) => {
             reference_id: ref.id,
             source: { name: 'New Special Eyebrows Kiosk' },
             ticket_name: ticket,
-            line_items: items.map((i) => ({ name: i.name, quantity: '1', base_price_money: { amount: i.cents, currency: 'USD' } })),
+            line_items: [
+              ...items.map((i) => ({ name: i.name, quantity: '1', base_price_money: { amount: i.cents, currency: 'USD' } })),
+              ...merch.lines.map((l) => ({ name: l.variant ? `${l.name} – ${l.variant}` : l.name, quantity: String(l.qty), base_price_money: { amount: l.price, currency: 'USD' } })),
+            ],
             ...(tip > 0 && {
               service_charges: [{
                 name: `Tip (${pct}%)`,
@@ -239,7 +196,7 @@ export const kioskPay = onCall(opts, async (req) => {
           },
         },
       });
-      payment = { status: 'pending', checkoutId: checkout.id, orderId: order.id, amount, tip, tipPercent: pct };
+      payment = { status: 'pending', checkoutId: checkout.id, orderId: order.id, amount, tip, tipPercent: pct, products: merch.lines };
     } catch (err) {
       throw new HttpsError('unavailable', 'We couldn’t reach the card reader. Please try again or pay at the counter.');
     }
@@ -260,9 +217,11 @@ export const kioskPayCash = onCall(opts, async (req) => {
   if (a.payment?.status === 'paid') throw new HttpsError('already-exists', 'This booking is already paid.');
   if (a.payment?.status === 'pending' && !a.payment.simulated) throw new HttpsError('failed-precondition', 'A card payment is in progress on the reader. Cancel it first.');
   const pct = tipPercent(req.data?.tipPercent);
-  const amount = (await lineItems(a)).reduce((t, i) => t + i.cents, 0);
-  const tip = Math.round(amount * pct / 100);
-  const rewards = await finalizePaid(ref, null, { amount, tip, tipPercent: pct, by: email });
+  const services = (await lineItems(a)).reduce((t, i) => t + i.cents, 0);
+  const merch = await kioskProducts(req.data);
+  const amount = services + merch.subtotal;
+  const tip = Math.round(services * pct / 100);
+  const rewards = await finalizePaid(ref, null, { amount, tip, tipPercent: pct, by: email, products: merch.lines });
   logger.info('Kiosk cash payment', { appt: ref.id, amount, tip, member: !!rewards });
   return { amount, tip, rewards };
 });

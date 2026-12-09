@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f3f1"/><stop offset="1" stop-color="#e7e1dc"/></linearGradient>
+<radialGradient id="shadow"><stop offset="0" stop-color="#1b1c1b" stop-opacity=".16"/><stop offset="1" stop-color="#1b1c1b" stop-opacity="0"/></radialGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5d78e"/><stop offset=".5" stop-color="#c9a24a"/><stop offset="1" stop-color="#8a6a1f"/></linearGradient><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c7c4cc"/><stop offset="1" stop-color="#8d8a94"/></linearGradient></defs>
+<rect width="800" height="1000" fill="url(#bg)"/>
+<ellipse cx="400" cy="800" rx="260" ry="34" fill="url(#shadow)"/>
+
+<defs><radialGradient id="pearl" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1ebe4"/><stop offset="1" stop-color="#cfc3b8"/></radialGradient></defs>
+<circle cx="300" cy="500" r="110" fill="url(#pearl)"/>
+<circle cx="520" cy="540" r="95" fill="url(#pearl)"/>
+<circle cx="265" cy="460" r="26" fill="#fff" opacity=".9"/><circle cx="490" cy="508" r="22" fill="#fff" opacity=".9"/>
+<circle cx="300" cy="500" r="128" fill="none" stroke="url(#gold)" stroke-width="10" opacity=".9"/>
+<circle cx="520" cy="540" r="112" fill="none" stroke="url(#gold)" stroke-width="9" opacity=".9"/>
+</svg>
