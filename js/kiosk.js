@@ -83,6 +83,8 @@ let idleWarning = false;
 let doneTimer = null;
 let staffOpen = false, staffError = '';   // hidden staff menu (four-corner tap)
 let cashConfirm = false;      // "Pay with cash" confirmation open over the bill
+let shopProducts = [];        // merch on sale (admin → Shop → Products), for "Add products" on the bill
+let picker = null;            // product picker over the bill: { productId } while choosing an option, {} otherwise
 let bill = null;              // checkout: { id, name, timeLabel, items, total, canCard }
 let payInfo = null;           // { amount (cents), simulated } once the Terminal has the payment
 let paidInfo = null;          // { amount, tip } in cents
@@ -121,11 +123,12 @@ const todaysSlots = () => window.daySlots(today().date);
 
 // ---------- data ----------
 async function loadMenu() {
-  const [svc, hours, booking, tipDoc] = await Promise.all([
+  const [svc, hours, booking, tipDoc, merch] = await Promise.all([
     getDocs(collection(db, 'services')).catch(() => null),
     getDoc(doc(db, 'settings', 'hours')).catch(() => null),
     getDoc(doc(db, 'settings', 'booking')).catch(() => null),
     getDoc(doc(db, 'settings', 'tips')).catch(() => null),
+    getDocs(query(collection(db, 'products'), where('active', '==', true))).catch(() => null),
   ]);
   const list = svc ? svc.docs.map((d) => ({ id: d.id, ...d.data() }))
     .filter((s) => s.active !== false)
@@ -134,6 +137,10 @@ async function loadMenu() {
   if (hours?.exists()) window.applyHours(hours.data());
   capacity = Math.max(1, Number(booking?.exists() ? booking.data().capacity : 0) || window.DEFAULT_BOOKING.capacity);
   tips = window.normalizeTips(tipDoc?.exists() ? tipDoc.data() : null);
+  if (merch) shopProducts = merch.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  // admin → Shop → Settings → "Sell products at the kiosk"
+  const shopDoc = await getDoc(doc(db, 'settings', 'shop')).catch(() => null);
+  if (shopDoc?.exists() && shopDoc.data().kiosk === false) shopProducts = [];
 }
 
 /** Taken seats per slot index for a day: { idx: Set(seat) }. */
@@ -184,7 +191,7 @@ async function book() {
 function go(next) {
   if (!LIST_STEPS.includes(next) && guestsUnsub) { guestsUnsub(); guestsUnsub = null; }
   if (!TIME_STEPS.includes(next) && slotsUnsub) { slotsUnsub(); slotsUnsub = null; }
-  if (next !== 'bill') cashConfirm = false;
+  if (next !== 'bill') { cashConfirm = false; picker = null; }
   step = next;
   lastActivity = Date.now();
   idleWarning = false;
@@ -276,7 +283,7 @@ function toBill(a) {
     return { name: cur?.name || s.name, price: Number(cur ? cur.price : s.price) || 0 };
   });
   const sum = Math.round(items.reduce((t, i) => t + i.price, 0) * 100) / 100;
-  return { id: a.id, ref: refNo(a.id), name: a.name, timeLabel: a.timeLabel, items, total: sum, canCard: canCard && items.length > 0 };
+  return { id: a.id, ref: refNo(a.id), name: a.name, timeLabel: a.timeLabel, items, total: sum, canCard: canCard && items.length > 0, extras: [] };
 }
 
 /** Short reference shown on the check-in confirmation and the checkout list. */
@@ -331,8 +338,22 @@ function pickGuest(id) {
   go('bill');
 }
 
-/** Tip in cents for a percentage of the bill (the server works it out the same way). */
+/** Tip in cents for a percentage of the services (the server works it out the same way; no tip on merch). */
 const tipCents = (pct) => Math.round(cents(bill.total) * pct / 100);
+/** Merch added to the bill, in cents. */
+const extrasCents = () => (bill?.extras || []).reduce((t, x) => t + cents(x.price) * x.qty, 0);
+/** What they pay: services + merch + tip, in cents. */
+const dueCents = (tip) => cents(bill.total) + extrasCents() + tip;
+/** For the server: [{ productId, variantId, qty }]. */
+const extrasForServer = () => (bill?.extras || []).map(({ productId, variantId, qty }) => ({ productId, variantId, qty }));
+function addExtra(p, v) {
+  const line = bill.extras.find((x) => x.productId === p.id && x.variantId === v.id);
+  const max = Math.min(window.SHOP_MAX_QTY, window.variantStock(v) ?? window.SHOP_MAX_QTY);
+  if (line) line.qty = Math.min(max, line.qty + 1);
+  else bill.extras.push({ productId: p.id, variantId: v.id, name: p.name, variant: v.name || '', price: Number(v.price), qty: 1 });
+  picker = null;
+  renderOverlay(); render();
+}
 /** The chosen tip %, or null while "Other" holds something that isn't a valid percentage. */
 function chosenTip() {
   if (!tipOther) return tipPct;
@@ -345,11 +366,11 @@ function refreshTipTotals() {
   const tip = ok ? tipCents(pct) : 0;
   document.getElementById('k-bill-tip').textContent = ok ? dollars(tip) : '—';
   document.getElementById('k-bill-tip-label').textContent = ok ? `Tip (${pct}%)` : 'Tip';
-  document.getElementById('k-bill-total').textContent = dollars(cents(bill.total) + tip);
+  document.getElementById('k-bill-total').textContent = dollars(dueCents(tip));
   ['k-pay-card', 'k-pay-cash'].forEach((id) => {
     const pay = document.getElementById(id);
     pay.disabled = !ok;
-    pay.querySelector('.k-pay-amt').textContent = dollars(cents(bill.total) + tip);
+    pay.querySelector('.k-pay-amt').textContent = dollars(dueCents(tip));
   });
   document.getElementById('k-tip-hint').textContent = ok ? '' : `Enter a percentage from 0 to ${window.MAX_TIP_PERCENT}.`;
 }
@@ -361,7 +382,7 @@ async function payByCard() {
   payInfo = null; notice = '';
   go('paying');
   try {
-    payInfo = await call('kioskPay', { apptId: bill.id, tipPercent: pct });
+    payInfo = await call('kioskPay', { apptId: bill.id, tipPercent: pct, products: extrasForServer() });
   } catch (err) {
     if (run !== payRun) return;
     console.error('kioskPay failed', err);
@@ -454,7 +475,7 @@ async function payByCash() {
   cashConfirm = false; payRun++; notice = '';
   go('paying-cash');
   try {
-    const r = await call('kioskPayCash', { apptId: bill.id, tipPercent: pct });
+    const r = await call('kioskPayCash', { apptId: bill.id, tipPercent: pct, products: extrasForServer() });
     paidInfo = { amount: r.amount, tip: r.tip || 0, rewards: r.rewards || null, cash: true };
     go('paid');
     celebrate();
@@ -723,13 +744,16 @@ const screens = {
         <h1 class="k-question">Thanks for coming in, ${esc(bill.name.split(' ')[0])}!</h1>
         <div class="k-summary">
           ${bill.items.map((i) => `<div><span>${esc(i.name)}</span><span>${money(i.price)}</span></div>`).join('')}
-          ${bill.canCard ? `<div class="sub"><span>Subtotal</span><span>${money(bill.total)}</span></div>
+          ${bill.extras.length ? `<p class="k-merch-head">Products</p>${bill.extras.map((x, i) => `<div><span>${x.qty} × ${esc(x.name)}${x.variant ? ` · ${esc(x.variant)}` : ''}</span>
+            <span>${money(x.price * x.qty)} <button class="k-merch-x" data-act="merch-remove" data-id="${i}" aria-label="Remove ${esc(x.name)}">${icon('close')}</button></span></div>`).join('')}` : ''}
+          ${bill.canCard ? `<div class="sub"><span>Subtotal</span><span>${dollars(cents(bill.total) + extrasCents())}</span></div>
           <div><span id="k-bill-tip-label">${pct !== null ? `Tip (${pct}%)` : 'Tip'}</span><span id="k-bill-tip">${pct !== null ? dollars(tip) : '—'}</span></div>` : ''}
-          <div class="total"><span>Total</span><span id="k-bill-total">${dollars(cents(bill.total) + tip)}</span></div>
+          <div class="total"><span>Total</span><span id="k-bill-total">${dollars(dueCents(tip))}</span></div>
         </div>
+        ${bill.canCard && shopProducts.some(window.productInStock) ? `<button class="k-btn ghost" data-act="merch-open">${icon('add_shopping_cart')} Add products</button>` : ''}
         ${bill.canCard ? `
         <div class="k-tips">
-          <p class="k-slots-label">Add a tip for your artist</p>
+          <p class="k-slots-label">Add a tip for your artist${bill.extras.length ? ' (on services)' : ''}</p>
           <div class="k-tip-row">
             ${tips.noTip ? tipBtn('No tip', '', !tipOther && tipPct === 0, 'tip', 0) : ''}
             ${tips.options.map((p) => tipBtn(`${p}%`, dollars(tipCents(p)), !tipOther && tipPct === p, 'tip', p)).join('')}
@@ -744,8 +768,8 @@ const screens = {
       <footer class="k-footer">
         <span class="k-grow"></span>
         ${bill.canCard ? `
-        <button class="k-btn ghost lg" data-act="pay-cash-ask" id="k-pay-cash" ${pct === null ? 'disabled' : ''}>${icon('payments')} Pay <span class="k-pay-amt">${dollars(cents(bill.total) + tip)}</span> with cash</button>
-        <button class="k-btn primary lg" data-act="pay-card" id="k-pay-card" ${pct === null ? 'disabled' : ''}>${icon('credit_card')} Pay <span class="k-pay-amt">${dollars(cents(bill.total) + tip)}</span> by card</button>`
+        <button class="k-btn ghost lg" data-act="pay-cash-ask" id="k-pay-cash" ${pct === null ? 'disabled' : ''}>${icon('payments')} Pay <span class="k-pay-amt">${dollars(dueCents(tip))}</span> with cash</button>
+        <button class="k-btn primary lg" data-act="pay-card" id="k-pay-card" ${pct === null ? 'disabled' : ''}>${icon('credit_card')} Pay <span class="k-pay-amt">${dollars(dueCents(tip))}</span> by card</button>`
         : '<button class="k-btn primary lg" data-act="pay-counter">Pay at the front desk</button>'}
       </footer>
     </div>`;
@@ -871,8 +895,26 @@ function render() {
 }
 
 function renderOverlay() {
-  if (cashConfirm && step === 'bill') {
-    const pct = chosenTip(), due = dollars(cents(bill.total) + tipCents(pct || 0));
+  if (picker && step === 'bill') {
+    const chosen = picker.productId && shopProducts.find((p) => p.id === picker.productId);
+    const inBill = (p, v) => bill.extras.filter((x) => x.productId === p.id && x.variantId === v.id).reduce((t, x) => t + x.qty, 0);
+    const room = (p, v) => window.variantInStock(v) && inBill(p, v) < Math.min(window.SHOP_MAX_QTY, window.variantStock(v) ?? window.SHOP_MAX_QTY);
+    overlay.innerHTML = `
+      <div class="k-overlay">
+        <div class="k-dialog k-merch-dialog">
+          <h2>${chosen ? esc(chosen.name) : 'Add products'}</h2>
+          ${chosen ? `<div class="k-merch-opts">${chosen.variants.map((v) => `<button class="k-tip" data-act="merch-variant" data-id="${esc(v.id)}" ${room(chosen, v) ? '' : 'disabled'}><strong>${esc(v.name || 'Standard')}</strong><span>${window.variantInStock(v) ? money(v.price) : 'Sold out'}</span></button>`).join('')}</div>`
+            : `<div class="k-merch-grid">${shopProducts.map((p) => {
+              const can = p.variants.some((v) => room(p, v)), img = window.productImage(p);
+              return `<button class="k-merch-card" data-act="merch-pick" data-id="${esc(p.id)}" ${can ? '' : 'disabled'}>
+                <span class="k-merch-img">${img ? `<img src="${esc(img)}" alt="">` : icon('spa')}</span>
+                <b>${esc(p.name)}</b><span>${window.productInStock(p) ? window.productPriceLabel(p) : 'Sold out'}</span></button>`;
+            }).join('')}</div>`}
+          <button class="k-btn ghost lg" data-act="${chosen ? 'merch-open' : 'merch-close'}">${chosen ? 'Back' : 'Done'}</button>
+        </div>
+      </div>`;
+  } else if (cashConfirm && step === 'bill') {
+    const pct = chosenTip(), due = dollars(dueCents(tipCents(pct || 0)));
     overlay.innerHTML = `
       <div class="k-overlay">
         <div class="k-dialog">
@@ -939,6 +981,20 @@ document.addEventListener('click', (e) => {
       cashConfirm = true; renderOverlay();
       break;
     case 'pay-cash-back': cashConfirm = false; renderOverlay(); break;
+    case 'merch-open': picker = {}; renderOverlay(); break;
+    case 'merch-close': picker = null; renderOverlay(); break;
+    case 'merch-pick': {
+      const p = shopProducts.find((x) => x.id === id);
+      if (window.productHasOptions(p)) { picker = { productId: id }; renderOverlay(); }
+      else addExtra(p, p.variants[0]);
+      break;
+    }
+    case 'merch-variant': {
+      const p = shopProducts.find((x) => x.id === picker.productId);
+      addExtra(p, p.variants.find((v) => v.id === id));
+      break;
+    }
+    case 'merch-remove': bill.extras.splice(Number(id), 1); render(); break;
     case 'pay-cash': payByCash(); break;
     case 'pay-cancel': cancelCardPayment(el); break;
     case 'sim':

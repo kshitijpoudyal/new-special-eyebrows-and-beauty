@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf3ea"/><stop offset="1" stop-color="#efdcc6"/></linearGradient>
+<radialGradient id="shadow"><stop offset="0" stop-color="#1b1c1b" stop-opacity=".16"/><stop offset="1" stop-color="#1b1c1b" stop-opacity="0"/></radialGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5d78e"/><stop offset=".5" stop-color="#c9a24a"/><stop offset="1" stop-color="#8a6a1f"/></linearGradient><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c7c4cc"/><stop offset="1" stop-color="#8d8a94"/></linearGradient></defs>
+<rect width="800" height="1000" fill="url(#bg)"/>
+<ellipse cx="400" cy="800" rx="260" ry="34" fill="url(#shadow)"/>
+
+<ellipse cx="400" cy="440" rx="170" ry="60" fill="none" stroke="url(#gold)" stroke-width="16"/>
+<ellipse cx="400" cy="540" rx="180" ry="64" fill="none" stroke="url(#silver)" stroke-width="16"/>
+<ellipse cx="400" cy="640" rx="170" ry="60" fill="none" stroke="#d9a3a0" stroke-width="16"/>
+<path d="M260 420 q40 -30 90 -36" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
+</svg>

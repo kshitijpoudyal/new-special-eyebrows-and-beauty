@@ -6,6 +6,7 @@ Static website (`index.html`) plus a staff-only admin page (`admin.html`) for:
 - **Rewards program**: sign customers up with name, phone and an optional email. Each visit adds a **punch** (every N visits earns a reward) and **points** (per $ spent, redeemable for $ off).
 - **Services & prices**: add, edit, reorder, hide or delete services. The website menu and booking form update automatically.
 - **Check-in kiosk** (`kiosk.html`): a touch screen for a tablet at the front desk. Walk-ins pick their services, take the next free time (or a later one today) and enter their name and phone. Customers who booked ahead check in from a list. Afterwards everyone checks out there too: pay by card on a Square Terminal, or with cash. See [Front-desk kiosk](#front-desk-kiosk).
+- **Shop** (`shop.html`): sell merchandise online with pickup at the salon or shipping, paid on Square's secure checkout page, plus products added to the bill at the kiosk. Products, options, stock, orders and discount codes are managed in admin → **Shop**. See [Shop](#shop).
 
 Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is configured, the public site shows the default menu from `js/services-data.js`.
 
@@ -16,7 +17,12 @@ Data is stored in **Firebase** (Firestore + Authentication). Until Firebase is c
 | `index.html` | Public site. Loads live services from Firestore and falls back to defaults if Firebase isn't set up |
 | `admin.html`, `js/admin.js` | Staff admin: Appointments, Rewards, Services & Prices, Settings |
 | `kiosk.html`, `js/kiosk.js` | Front-desk check-in / check-out kiosk for a tablet |
-| `functions/` | Firebase Cloud Functions: kiosk card payments through Square (`functions/index.js`) |
+| `shop.html`, `js/shop.js` | The online shop: products, bag, checkout through Square |
+| `js/admin-shop.js` | The admin **Shop** tab: orders, products and inventory, discount codes, shop settings |
+| `js/shop-common.js` | Shop defaults and helpers shared by the shop, admin and kiosk, and the example products |
+| `images/shop/` | Drawings used by the example products |
+| `functions/` | Firebase Cloud Functions: kiosk card payments (`index.js`) and the shop (`shop.js`), both through Square |
+| `storage.rules` | Firebase Storage rules for product photos |
 | `js/firebase-config.js` | **Paste your Firebase web config here** |
 | `js/email-config.js` | **Paste your email script URL here** (booking + accept/decline emails) |
 | `email-script/` | Free email sender (Google Apps Script + Gmail): copy into script.google.com |
@@ -229,7 +235,7 @@ Payments run in Firebase Cloud Functions (`functions/`), which keep the Square a
    firebase functions:secrets:set SQUARE_ACCESS_TOKEN
    ```
    ```bash
-   cd functions && npm install && cd .. && firebase deploy --only functions
+   cd functions && npm install && cd .. && firebase deploy --only functions,storage
    ```
 4. Until Square is set up, **Pay by card** says card payments aren't set up; **Pay with cash** still works.
 
@@ -251,6 +257,43 @@ console (*Functions → Logs*) show every payment and any Square error.
 - To test with the emulator: `http://localhost:5500/kiosk.html?emulator`. In the emulator no Square calls are made: **Pay with card**
   shows a **simulated card reader** with *Decline*, *Approve + $5 tip* and *Approve* buttons.
 
+## Shop
+
+`shop.html` (linked as **Shop** in the website's menu and footer) sells merchandise: product cards with *Sold out* and badges such as
+*Made in Nepal*, a product window with photos and options (e.g. size or shade), and a bag that remembers what's in it on this device.
+
+- **Getting it**: **Pick up** at the salon (free) or **Ship** (a flat fee per order, free from an amount you choose). Set in
+  admin → Shop → **Settings**, along with pickup instructions.
+- **Discount codes**: typed in the bag. Percent or $ off, with an optional minimum subtotal, last day and use limit (admin → Shop → **Discounts**).
+- **Checkout**: name, email, phone (and address when shipping), then **Pay securely**: the customer pays on Square's own page and
+  comes back to an order confirmation (*Order NS-XXXXX*). The server re-prices everything from the database, so prices, stock and
+  codes can't be changed in the browser. Only after Square confirms the payment is the order marked paid, the stock taken off and
+  the code counted.
+- **Show or hide the shop**: admin → Shop → Settings → **Show the shop on the website** (the Shop page shows "closed" and its links
+  disappear) and **Sell products at the kiosk**. The server refuses orders from whichever is turned off.
+
+**Admin → Shop** (a new section in **Team**, so you choose who sees it; a badge on the tab counts paid orders waiting):
+- **Orders**: *To prepare* (paid), *Ready & shipped*, *Completed*, *Awaiting payment* and *Cancelled*, with search. Move an order along with
+  **Ready for pickup** → **Picked up**, or **Mark shipped** (with a tracking number) → **Delivered**. Call / Text / Email links are on each order
+  (no emails are sent automatically). **Cancel order** puts paid items back into stock; refund the payment in your Square Dashboard.
+  **Check payment** asks Square again about a checkout that hasn't come back. A pop-up shows each new paid order.
+- **Products**: add, edit, reorder, put on or take off sale, delete. Each product has a name, category, optional badge, description,
+  up to 8 photos (shrunk before uploading; the first is the main one) and one or more options, each with its own price and stock
+  (leave stock empty to not track it). **Start with example products** adds 8 examples (earrings, rings and a bracelet, 4 made in
+  Nepal) with drawings for photos, to edit or delete.
+- **Inventory** (the box icon on a product; works on a phone): per option, **Add to stock**, **Remove** (damaged, lost), **Mark sold**
+  (an in-studio sale, cash or card, saved as a completed order so sales add up) and **Set count** after a stocktake. **Recent changes**
+  lists every stock change, including online, kiosk and cancelled orders, with who did it.
+
+**At the kiosk**: on the bill, **Add products** opens the products on sale; they're added without a tip (the tip is on services),
+taken off stock when paid, saved as an in-store order, and count toward rewards points.
+
+**Setup**: publish `firestore.rules` and `storage.rules`, turn on **Firebase Storage** in the console (product photos), give staff the
+**Shop** section in Team, and deploy the functions. Online payments use the same Square account as the kiosk (`SQUARE_ACCESS_TOKEN`,
+`SQUARE_LOCATION_ID`; no Terminal needed). After paying, Square sends customers back to `https://www.newspecialeyebrows.com/shop.html` (or
+`newspecialeyebrows.com` / the Firebase addresses, whichever they shopped on); to use another address, set `SHOP_ORIGINS` in `functions/.env`. No sales tax is added.
+In the emulator, checkout shows a **simulated Square page** with *Pay* and *Decline* instead.
+
 ## Privacy
 
 IP addresses and device details count as personal data in many places (e.g. GDPR in the EU/UK, CCPA in California). If you keep this logging on, mention it in a privacy notice on the website (what's collected, why, and how long it's kept). The 90-day delete buttons in **Analytics** and **Team → Login activity** help with that.
@@ -261,7 +304,7 @@ IP addresses and device details count as personal data in many places (e.g. GDPR
 cd functions && npm install && cd ..
 ```
 ```bash
-firebase emulators:start --only firestore,auth,functions --project new-special-eyebrows
+firebase emulators:start --only firestore,auth,functions,storage --project new-special-eyebrows
 ```
 ```bash
 python3 -m http.server 5500

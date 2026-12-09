@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbefe9"/><stop offset="1" stop-color="#f3d9cf"/></linearGradient>
+<radialGradient id="shadow"><stop offset="0" stop-color="#1b1c1b" stop-opacity=".16"/><stop offset="1" stop-color="#1b1c1b" stop-opacity="0"/></radialGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5d78e"/><stop offset=".5" stop-color="#c9a24a"/><stop offset="1" stop-color="#8a6a1f"/></linearGradient><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c7c4cc"/><stop offset="1" stop-color="#8d8a94"/></linearGradient></defs>
+<rect width="800" height="1000" fill="url(#bg)"/>
+<ellipse cx="400" cy="800" rx="260" ry="34" fill="url(#shadow)"/>
+
+<circle cx="300" cy="520" r="150" fill="none" stroke="url(#gold)" stroke-width="26"/>
+<circle cx="520" cy="500" r="120" fill="none" stroke="url(#gold)" stroke-width="22"/>
+<path d="M300 372 v-40" stroke="#c9a24a" stroke-width="8" stroke-linecap="round"/>
+<path d="M520 382 v-34" stroke="#c9a24a" stroke-width="7" stroke-linecap="round"/>
+<path d="M210 430 a150 150 0 0 1 60 -50" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="7" stroke-linecap="round"/>
+</svg>

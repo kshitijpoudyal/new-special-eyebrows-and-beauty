@@ -11,6 +11,7 @@ import {
 import { initAnalytics, showAnalytics, resetAnalytics } from './admin-analytics.js';
 import { confirmDialog } from './confirm-dialog.js';
 import { initCalendar, showCalendar, renderCalendar } from './admin-calendar.js';
+import { initShop, startShop, stopShop } from './admin-shop.js';
 import { deviceInfo, deviceExtras, ipInfo, uaSummary, placeOf } from './client-info.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,7 @@ const FEATURES = [
   ['rewards', 'Rewards'],
   ['services', 'Services & Prices'],
   ['analytics', 'Analytics'],
+  ['shop', 'Shop'],
   ['settings', 'Settings'],
   ['kiosk', 'Kiosk'],
 ];
@@ -88,6 +90,7 @@ if (!db) {
 }
 const auth = getAuth(app);
 if (useEmulator) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+initShop({ db, app, auth, useEmulator, toast, errMsg, confirmDialog, busy });
 
 // ---------- state ----------
 let members = [];
@@ -161,6 +164,7 @@ $('pass-toggle').addEventListener('click', () => {
 
 function stopData() {
   unsubs.forEach((u) => u()); unsubs = [];
+  stopShop();
   if (unsubHistory) { unsubHistory(); unsubHistory = null; }
 }
 
@@ -219,6 +223,7 @@ function applyAccess() {
 
 function startListeners() {
   const onErr = (e) => { console.error(e); toast(errMsg(e), true); };
+  if (can.shop) unsubs.push(...startShop());
   if (can.rewards) unsubs.push(onSnapshot(query(collection(db, 'members'), orderBy('name')), (snap) => {
     members = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderMemberList(); renderDetail(); renderAppointments();
@@ -290,7 +295,7 @@ function showTab(name, fromAccess) {
   if (name !== 'none' && (name === 'team' ? !isSuper : !can[name])) return;
   if (!fromAccess || name !== 'none') currentTab = name;
   document.querySelectorAll('.tab').forEach((x) => { x.classList.toggle('on', x.dataset.tab === name); x.setAttribute('aria-selected', String(x.dataset.tab === name)); });
-  ['appointments', 'rewards', 'services', 'analytics', 'settings', 'team', 'none'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
+  ['appointments', 'rewards', 'services', 'analytics', 'shop', 'settings', 'team', 'none'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
   if (name === 'analytics') showAnalytics();
 }
 initAnalytics({

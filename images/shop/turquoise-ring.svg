@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef6f5"/><stop offset="1" stop-color="#d3e7e4"/></linearGradient>
+<radialGradient id="shadow"><stop offset="0" stop-color="#1b1c1b" stop-opacity=".16"/><stop offset="1" stop-color="#1b1c1b" stop-opacity="0"/></radialGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5d78e"/><stop offset=".5" stop-color="#c9a24a"/><stop offset="1" stop-color="#8a6a1f"/></linearGradient><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c7c4cc"/><stop offset="1" stop-color="#8d8a94"/></linearGradient></defs>
+<rect width="800" height="1000" fill="url(#bg)"/>
+<ellipse cx="400" cy="800" rx="260" ry="34" fill="url(#shadow)"/>
+
+<defs><radialGradient id="tq" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9ee3dc"/><stop offset=".6" stop-color="#3fb3a8"/><stop offset="1" stop-color="#21796f"/></radialGradient></defs>
+<ellipse cx="400" cy="600" rx="190" ry="150" fill="none" stroke="url(#silver)" stroke-width="34"/>
+<ellipse cx="400" cy="420" rx="120" ry="95" fill="url(#silver)"/>
+<ellipse cx="400" cy="420" rx="96" ry="72" fill="url(#tq)"/>
+<path d="M350 400 q30 30 70 10 M380 450 q30 -20 60 0" fill="none" stroke="#1d5c55" stroke-opacity=".5" stroke-width="4"/>
+<circle cx="512.0" cy="420.0" r="7" fill="#efeef2"/><circle cx="505.2" cy="449.4" r="7" fill="#efeef2"/><circle cx="485.8" cy="475.3" r="7" fill="#efeef2"/><circle cx="456.0" cy="494.5" r="7" fill="#efeef2"/><circle cx="419.4" cy="504.7" r="7" fill="#efeef2"/><circle cx="380.6" cy="504.7" r="7" fill="#efeef2"/><circle cx="344.0" cy="494.5" r="7" fill="#efeef2"/><circle cx="314.2" cy="475.3" r="7" fill="#efeef2"/><circle cx="294.8" cy="449.4" r="7" fill="#efeef2"/><circle cx="288.0" cy="420.0" r="7" fill="#efeef2"/><circle cx="294.8" cy="390.6" r="7" fill="#efeef2"/><circle cx="314.2" cy="364.7" r="7" fill="#efeef2"/><circle cx="344.0" cy="345.5" r="7" fill="#efeef2"/><circle cx="380.6" cy="335.3" r="7" fill="#efeef2"/><circle cx="419.4" cy="335.3" r="7" fill="#efeef2"/><circle cx="456.0" cy="345.5" r="7" fill="#efeef2"/><circle cx="485.8" cy="364.7" r="7" fill="#efeef2"/><circle cx="505.2" cy="390.6" r="7" fill="#efeef2"/>
+</svg>

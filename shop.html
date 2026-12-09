@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html class="scroll-smooth" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta name="description" content="Shop jewelry and beauty finds from New Special Eyebrows & Beauty in Richmond, VA, some handmade in Nepal. Pick up at the salon or have them shipped."/>
+<title>Shop | New Special Eyebrows &amp; Beauty</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,700;1,400&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script src="js/analytics.js"></script>
+<link href="favicon.svg" rel="icon" type="image/svg+xml"/>
+<link href="favicon.ico" rel="icon" sizes="32x32"/>
+<link href="apple-touch-icon.png" rel="apple-touch-icon"/>
+<link href="css/tailwind.css" rel="stylesheet"/>
+<style>
+  /* Same look as index.html (design.md); shop-only pieces below. */
+  body { font-family:'Manrope',sans-serif; background-color:#fcf9f7; color:#1b1c1b; }
+  .font-serif { font-family:'Noto Serif',serif; }
+  .material-symbols-outlined { font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; vertical-align:middle; line-height:1; }
+  .ambient-bloom { box-shadow:0 20px 40px -15px rgba(27,28,27,0.07); }
+  .gradient-btn { background:linear-gradient(135deg,#a82a55 0%,#c9446d 100%); }
+  .gradient-btn:disabled { background:#eae8e6; color:#8a7175; cursor:not-allowed; }
+  .e-input { background:transparent; border:none; border-bottom:1.5px solid rgba(221,191,196,0.45); border-radius:0; padding:.7rem 0; outline:none; width:100%; font:inherit; font-size:1rem; color:#1b1c1b; }
+  .e-input:focus { border-bottom:2px solid #775a19; box-shadow:none; }
+  .e-label { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:#574145; }
+  [hidden] { display:none !important; }
+
+  /* Category chips */
+  .chip { padding:.55rem 1.1rem; border-radius:9999px; font-size:.8rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#7d4c6f; background:#fff; box-shadow:inset 0 0 0 1px rgba(221,191,196,.6); white-space:nowrap; }
+  .chip.on { background:#ffdea5; color:#261900; box-shadow:inset 0 0 0 1.5px #775a19; }
+
+  /* Product cards */
+  .p-card { display:flex; flex-direction:column; text-align:left; }
+  .p-img { position:relative; aspect-ratio:4/5; border-radius:1.5rem; overflow:hidden; background:#f0edeb; }
+  .p-img img { width:100%; height:100%; object-fit:cover; transition:transform .5s; }
+  .p-card:hover .p-img img { transform:scale(1.04); }
+  .p-img .ph { position:absolute; inset:0; display:grid; place-items:center; color:#dcc0c6; }
+  .p-img .ph .material-symbols-outlined { font-size:56px; }
+  .p-badge { position:absolute; top:.8rem; left:.8rem; padding:.3rem .7rem; border-radius:9999px; font-size:.65rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; background:rgba(255,255,255,.92); color:#7d4c6f; }
+  .p-badge-tag { background:#ffdea5; color:#5d4201; }
+  .p-add { position:absolute; right:.8rem; bottom:.8rem; width:2.9rem; height:2.9rem; border-radius:9999px; display:grid; place-items:center; color:#fff; background:linear-gradient(135deg,#a82a55,#c9446d); box-shadow:0 10px 24px -8px rgba(168,42,85,.6); transition:transform .2s; }
+  .p-add:hover { transform:scale(1.08); }
+
+  /* Product dialog + bag drawer */
+  .sheet-bg { position:fixed; inset:0; z-index:70; background:rgba(27,28,27,.3); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); opacity:0; transition:opacity .25s; }
+  .sheet-bg.open { opacity:1; }
+  .drawer { position:fixed; top:0; right:0; bottom:0; z-index:71; width:min(460px,100vw); background:#fcf9f7; display:flex; flex-direction:column; transform:translateX(100%); transition:transform .3s cubic-bezier(.2,.8,.2,1); box-shadow:-20px 0 50px -20px rgba(27,28,27,.25); }
+  .drawer.open { transform:none; }
+  .pd { position:fixed; z-index:71; left:50%; top:50%; width:min(980px,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); overflow-y:auto; transform:translate(-50%,-46%); opacity:0; transition:transform .25s, opacity .25s; background:#fff; border-radius:2rem; }
+  .pd.open { transform:translate(-50%,-50%); opacity:1; }
+  .thumb { width:4rem; height:4rem; border-radius:.9rem; overflow:hidden; background:#f0edeb; box-shadow:inset 0 0 0 2px transparent; opacity:.7; }
+  .thumb.on { box-shadow:inset 0 0 0 2px #a82a55; opacity:1; }
+  .thumb img { width:100%; height:100%; object-fit:cover; }
+  .opt { padding:.6rem 1rem; border-radius:9999px; font-weight:700; font-size:.85rem; color:#1b1c1b; background:#fff; box-shadow:inset 0 0 0 1px rgba(221,191,196,.7); }
+  .opt.on { background:#ffdea5; box-shadow:inset 0 0 0 1.5px #775a19; }
+  .opt:disabled { color:#b9a6a9; text-decoration:line-through; }
+  .qty { display:inline-flex; align-items:center; border-radius:9999px; background:#f0edeb; }
+  .qty button { width:2.4rem; height:2.4rem; border-radius:9999px; display:grid; place-items:center; color:#7d4c6f; }
+  .qty button:disabled { opacity:.35; }
+  .qty span { min-width:2rem; text-align:center; font-weight:800; }
+  .seg2 { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; padding:.3rem; border-radius:1.25rem; background:#f0edeb; }
+  .seg2 button { padding:.7rem .5rem; border-radius:1rem; font-weight:700; font-size:.85rem; color:#7d4c6f; }
+  .seg2 button.on { background:#fff; color:#a82a55; box-shadow:0 2px 8px rgba(27,28,27,.08); }
+  .seg2 button:disabled { opacity:.4; }
+  .spin { display:inline-block; width:18px; height:18px; border-radius:9999px; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; animation:spin .8s linear infinite; vertical-align:-3px; margin-right:.5rem; }
+  .spin.dark { border-color:rgba(168,42,85,.2); border-top-color:#a82a55; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .bag-count { position:absolute; top:-4px; right:-4px; min-width:1.25rem; height:1.25rem; padding:0 .3rem; border-radius:9999px; background:#a82a55; color:#fff; font-size:.7rem; font-weight:800; display:grid; place-items:center; }
+  .bag-pop { animation:pop .4s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 40% { transform:scale(1.25); } }
+  @media (prefers-reduced-motion: reduce) { .drawer, .pd, .sheet-bg, .p-img img { transition:none; } .bag-pop, .spin { animation:none; } }
+</style>
+</head>
+<body class="bg-surface selection:bg-primary-fixed selection:text-on-primary-fixed-variant">
+
+<!-- ===== NAV ===== -->
+<nav class="fixed top-0 w-full z-50 bg-[#fcf9f7]/85 backdrop-blur-xl" style="-webkit-backdrop-filter:blur(16px)">
+  <div class="flex justify-between items-center px-5 md:px-12 py-4 w-full max-w-screen-2xl mx-auto">
+    <a href="index.html" class="font-serif italic text-secondary tracking-tight leading-tight text-sm md:text-xl">
+      New Special<br class="sm:hidden"/> Eyebrows &amp; Beauty
+    </a>
+    <div class="hidden md:flex items-center space-x-10">
+      <a href="index.html#services" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Services</a>
+      <a href="shop.html" class="text-primary font-medium font-serif text-lg tracking-tight" aria-current="page">Shop</a>
+      <a href="index.html#about" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">About</a>
+      <a href="index.html#contact" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Contact</a>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="index.html#book" class="hidden sm:inline-flex gradient-btn text-white px-6 py-2.5 rounded-full font-bold text-sm tracking-wide uppercase transition-transform hover:scale-105">Book Now</a>
+      <button id="bag-btn" type="button" class="relative w-11 h-11 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors" aria-label="Open your bag">
+        <span class="material-symbols-outlined text-tertiary">shopping_bag</span>
+        <span id="bag-count" class="bag-count" hidden>0</span>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<main class="pt-24 md:pt-28 pb-24">
+  <!-- Order status after Square (filled by js/shop.js when ?order= is in the address) -->
+  <section id="order-view" class="px-5 md:px-12 max-w-3xl mx-auto mb-10" hidden></section>
+
+  <!-- Hero -->
+  <section id="shop-hero" class="px-5 md:px-12 max-w-screen-2xl mx-auto mb-10 md:mb-14">
+    <span class="text-secondary font-bold tracking-[0.3em] uppercase text-xs mb-3 block">The Atelier Shop</span>
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+      <h1 class="font-serif text-4xl md:text-6xl text-on-background leading-tight max-w-2xl">Products, <em class="text-primary">chosen by Priya</em></h1>
+      <p class="text-tertiary max-w-md leading-relaxed">Earrings, rings and more, some handmade in Nepal. <b class="font-semibold">Pick up at the salon</b> or have them shipped to you.</p>
+    </div>
+  </section>
+
+  <!-- Categories + grid -->
+  <section class="px-5 md:px-12 max-w-screen-2xl mx-auto">
+    <div id="cats" class="flex gap-2 overflow-x-auto pb-2 mb-8" role="tablist" aria-label="Categories"></div>
+    <div id="grid" class="grid grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-10 md:gap-x-8"></div>
+    <div id="empty" class="text-center py-24" hidden>
+      <span class="material-symbols-outlined text-primary/30" style="font-size:56px">storefront</span>
+      <p class="font-serif text-2xl text-on-background mt-4">New products are coming soon</p>
+      <p class="text-tertiary mt-2">Ask us in the studio about what we carry.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="bg-surface-container-low">
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-10 px-6 md:px-12 py-14 w-full max-w-screen-2xl mx-auto">
+    <div>
+      <span class="font-serif text-xl text-primary mb-4 block">New Special Eyebrows &amp; Beauty</span>
+      <p class="text-tertiary font-light text-sm leading-relaxed max-w-xs">Secure checkout by Square. Pickup orders wait for you at the salon; we’ll let you know when yours is ready.</p>
+    </div>
+    <div class="flex flex-col space-y-3">
+      <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-2">Explore</h4>
+      <a class="text-tertiary text-sm tracking-wide uppercase font-medium w-fit hover:text-primary" href="index.html#services">Services &amp; Prices</a>
+      <a class="text-tertiary text-sm tracking-wide uppercase font-medium w-fit hover:text-primary" href="index.html#book">Book Online</a>
+    </div>
+    <div class="flex flex-col space-y-3">
+      <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-2">Visit &amp; pick up</h4>
+      <a class="text-tertiary hover:text-primary text-sm w-fit" href="tel:8045364631">804-536-4631</a>
+      <a class="text-tertiary hover:text-primary text-sm w-fit leading-relaxed" href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener">1420 N Parham Rd, Regency Shopping Mall<br/>Richmond, VA 23229</a>
+    </div>
+  </div>
+</footer>
+
+<!-- Product details -->
+<div id="pd-bg" class="sheet-bg" hidden></div>
+<div id="pd" class="pd" role="dialog" aria-modal="true" aria-labelledby="pd-name" hidden></div>
+
+<!-- Bag -->
+<div id="bag-bg" class="sheet-bg" hidden></div>
+<aside id="bag" class="drawer" role="dialog" aria-modal="true" aria-label="Your bag" hidden></aside>
+
+<script src="js/shop-common.js"></script>
+<script type="module" src="js/shop.js"></script>
+</body>
+</html>

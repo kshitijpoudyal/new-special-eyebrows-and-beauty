@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf0f3"/><stop offset="1" stop-color="#f1d3dc"/></linearGradient>
+<radialGradient id="shadow"><stop offset="0" stop-color="#1b1c1b" stop-opacity=".16"/><stop offset="1" stop-color="#1b1c1b" stop-opacity="0"/></radialGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5d78e"/><stop offset=".5" stop-color="#c9a24a"/><stop offset="1" stop-color="#8a6a1f"/></linearGradient><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c7c4cc"/><stop offset="1" stop-color="#8d8a94"/></linearGradient></defs>
+<rect width="800" height="1000" fill="url(#bg)"/>
+<ellipse cx="400" cy="800" rx="260" ry="34" fill="url(#shadow)"/>
+<circle cx="290" cy="330.0" r="40.0" fill="none" stroke="url(#gold)" stroke-width="12.0"/>
+<path d="M290 370.0 v40.0" stroke="url(#gold)" stroke-width="10.0"/>
+<path d="M170.0 650.0 Q180.0 420.0 290 405.0 Q400.0 420.0 410.0 650.0 Z" fill="url(#gold)"/>
+<path d="M210.0 560.0 Q290 480.0 370.0 560.0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5.0"/>
+<path d="M195.0 615.0 Q290 560.0 385.0 615.0" fill="none" stroke="#7d4c6f" stroke-opacity=".35" stroke-width="4.0" stroke-dasharray="3.0 9.0"/>
+<circle cx="410.0" cy="650.0" r="9.0" fill="url(#gold)"/><circle cx="400.9" cy="655.4" r="9.0" fill="url(#gold)"/><circle cx="374.9" cy="659.9" r="9.0" fill="url(#gold)"/><circle cx="335.9" cy="662.9" r="9.0" fill="url(#gold)"/><circle cx="290.0" cy="664.0" r="9.0" fill="url(#gold)"/><circle cx="244.1" cy="662.9" r="9.0" fill="url(#gold)"/><circle cx="205.1" cy="659.9" r="9.0" fill="url(#gold)"/><circle cx="179.1" cy="655.4" r="9.0" fill="url(#gold)"/><circle cx="170.0" cy="650.0" r="9.0" fill="url(#gold)"/><circle cx="530" cy="375.5" r="34.0" fill="none" stroke="url(#silver)" stroke-width="10.2"/>
+<path d="M530 409.5 v34.0" stroke="url(#silver)" stroke-width="8.5"/>
+<path d="M428.0 647.5 Q436.5 452.0 530 439.25 Q623.5 452.0 632.0 647.5 Z" fill="url(#silver)"/>
+<path d="M462.0 571.0 Q530 503.0 598.0 571.0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4.25"/>
+<path d="M449.25 617.75 Q530 571.0 610.75 617.75" fill="none" stroke="#7d4c6f" stroke-opacity=".35" stroke-width="3.4" stroke-dasharray="2.55 7.6499999999999995"/>
+<circle cx="632.0" cy="647.5" r="7.6" fill="url(#silver)"/><circle cx="624.2" cy="652.1" r="7.6" fill="url(#silver)"/><circle cx="602.1" cy="655.9" r="7.6" fill="url(#silver)"/><circle cx="569.0" cy="658.5" r="7.6" fill="url(#silver)"/><circle cx="530.0" cy="659.4" r="7.6" fill="url(#silver)"/><circle cx="491.0" cy="658.5" r="7.6" fill="url(#silver)"/><circle cx="457.9" cy="655.9" r="7.6" fill="url(#silver)"/><circle cx="435.8" cy="652.1" r="7.6" fill="url(#silver)"/><circle cx="428.0" cy="647.5" r="7.6" fill="url(#silver)"/>
+</svg>

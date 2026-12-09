@@ -10,7 +10,7 @@ service cloud.firestore {
     function isSuper() { return signedIn() && request.auth.token.email == 'admin@eyebrows.com'; }
 
     // Other staff: access/{email} = { features: { appointments, rewards,
-    // services, analytics, settings, kiosk: true/false } }, set by the super admin.
+    // services, analytics, settings, shop, kiosk: true/false } }, set by the super admin.
     // "kiosk" is for the front-desk tablet's login (kiosk.html): it can only add
     // today's check-ins and sees no admin sections.
     function can(feature) {
@@ -40,6 +40,8 @@ service cloud.firestore {
         ? can('settings') && validSocial(request.resource.data)
         : id == 'tips'
         ? can('settings') && validTips(request.resource.data)
+        : id == 'shop'
+        ? (can('shop') || can('settings')) && validShop(request.resource.data)
         : can('settings') || can('services');
     }
     // settings/social = { links: [up to 5 × {platform, url:'https://…'}], updatedAt, updatedBy }
@@ -185,6 +187,52 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/settings/booking)
         ? get(/databases/$(database)/documents/settings/booking).data.get('capacity', 1)
         : 1;
+    }
+
+    // settings/shop = { website, kiosk (show the shop there), pickup, shipping, shippingFlat, freeShippingOver, pickupNote, updatedAt, updatedBy }
+    function validShop(d) {
+      return d.keys().hasOnly(['website', 'kiosk', 'pickup', 'shipping', 'shippingFlat', 'freeShippingOver', 'pickupNote', 'updatedAt', 'updatedBy'])
+        && (!('website' in d) || d.website is bool) && (!('kiosk' in d) || d.kiosk is bool)
+        && d.pickup is bool && d.shipping is bool && (d.pickup || d.shipping)
+        && (d.shippingFlat is int || d.shippingFlat is float) && d.shippingFlat >= 0 && d.shippingFlat <= 200
+        && (d.freeShippingOver is int || d.freeShippingOver is float) && d.freeShippingOver >= 0
+        && d.pickupNote is string && d.pickupNote.size() <= 500;
+    }
+
+    // ── Shop (shop.html, admin → Shop) ──────────────────────────────
+    // Products: visitors (and the kiosk) read the ones on sale; Shop staff edit.
+    // Prices and stock are re-checked by the server (functions/shop.js) at checkout.
+    match /products/{id} {
+      allow read: if resource.data.active == true || can('shop');
+      allow create, update: if can('shop') && validProduct(request.resource.data);
+      allow delete: if can('shop');
+    }
+    // Stock log (admin → Shop → Products → Inventory): what changed, why and by whom.
+    match /products/{id}/log/{entry} {
+      allow read, create: if can('shop');
+    }
+    function validProduct(d) {
+      return d.keys().hasOnly(['name', 'description', 'category', 'badge', 'images', 'variants', 'active', 'order', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && (!('badge' in d) || (d.badge is string && d.badge.size() <= 30))
+        && d.description is string && d.description.size() <= 3000
+        && d.category is string && d.category.size() <= 40
+        && d.images is list && d.images.size() <= 8
+        && d.variants is list && d.variants.size() >= 1 && d.variants.size() <= 20
+        && d.active is bool && (d.order is int || d.order is float);
+    }
+    // Discount codes: Shop staff only; the server checks them at checkout and counts uses.
+    match /discounts/{code} {
+      allow read, write: if can('shop');
+    }
+    // Orders are created and marked paid only by the server. Staff move them along
+    // (ready / shipped / picked up), add tracking and notes; cancelling goes through
+    // the server too, so stock can be put back.
+    match /orders/{id} {
+      allow read: if can('shop');
+      allow update: if can('shop')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'history', 'tracking', 'staffNote', 'updatedAt'])
+        && request.resource.data.status in ['paid', 'ready', 'shipped', 'completed'];
     }
 
     // Reviews for the website's "Voices of the Atelier" carousel (admin → Settings →
