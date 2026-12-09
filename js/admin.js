@@ -243,6 +243,7 @@ function startListeners() {
   unsubs.push(onSnapshot(doc(db, 'settings', 'booking'), (snap) => {
     booking = { ...window.DEFAULT_BOOKING, ...(snap.exists() ? snap.data() : {}) };
     $('set-capacity').value = booking.capacity;
+    $('booking-summary').textContent = `On the website now: up to ${booking.capacity} customer${booking.capacity > 1 ? 's' : ''} at the same time.`;
   }, onErr));
   unsubs.push(onSnapshot(doc(db, 'settings', 'tips'), (snap) => {
     fillTips(window.normalizeTips(snap.exists() ? snap.data() : null));
@@ -263,7 +264,11 @@ function startListeners() {
   }, onErr));
   // Admin-only doc (not under /settings, which is public) read by the email script.
   if (can.settings) unsubs.push(onSnapshot(doc(db, 'private', 'notifications'), (snap) => {
-    $('set-owner-emails').value = ((snap.exists() && snap.data().ownerEmails) || []).join('\n');
+    const emails = (snap.exists() && snap.data().ownerEmails) || [];
+    $('set-owner-emails').value = emails.join('\n');
+    $('notify-summary').textContent = emails.length
+      ? `New requests go to ${emails.length} email${emails.length > 1 ? 's' : ''}.`
+      : 'Empty: using the emails set in the email script.';
   }, onErr));
   unsubs.push(onSnapshot(doc(db, 'settings', 'rewards'), (snap) => {
     rules = { ...window.DEFAULT_REWARDS, ...(snap.exists() ? snap.data() : {}) };
@@ -326,6 +331,18 @@ initCalendar({
   create: (date, idx) => openNewAppt({ date, idx }),
 });
 setApptView(apptView);
+
+// Settings: one group at a time (Website · Bookings · Kiosk · Rewards), remembered like the view above.
+let settingsGroup = (() => { try { return localStorage.getItem('nsb-settings-group') || 'website'; } catch (_) { return 'website'; } })();
+function setSettingsGroup(g) {
+  if (!document.querySelector(`[data-settings-group="${g}"]`)) g = 'website';
+  settingsGroup = g;
+  try { localStorage.setItem('nsb-settings-group', g); } catch (_) {}
+  document.querySelectorAll('#settings-view [data-group]').forEach((x) => { x.classList.toggle('on', x.dataset.group === g); x.setAttribute('aria-pressed', String(x.dataset.group === g)); });
+  document.querySelectorAll('[data-settings-group]').forEach((panel) => { panel.hidden = panel.dataset.settingsGroup !== g; });
+}
+$('settings-view').addEventListener('click', (e) => { const b = e.target.closest('[data-group]'); if (b) setSettingsGroup(b.dataset.group); });
+setSettingsGroup(settingsGroup);
 
 // Stat cards jump to the matching list
 $('appt-stats').addEventListener('click', (e) => {
@@ -1204,7 +1221,7 @@ $('settings-form').addEventListener('submit', async (e) => {
   if (!(v.visitsForReward >= 1) || !v.visitRewardText || !(v.pointsPerDollar >= 0) || !(v.redeemPoints >= 1) || !(v.redeemValue >= 0)) {
     return toast('Please check the values — all fields are required.', true);
   }
-  await busy(e.submitter || $('settings-form').querySelector('button'), async () => {
+  await busy(e.submitter || $('settings-form').querySelector('[type=submit]'), async () => {
     await setDoc(doc(db, 'settings', 'rewards'), v);
     toast('Reward rules saved.');
   });
@@ -1214,7 +1231,7 @@ $('booking-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const capacity = Math.trunc(Number($('set-capacity').value));
   if (!(capacity >= 1 && capacity <= 20)) return toast('Enter a number from 1 to 20.', true);
-  await busy(e.submitter || $('booking-form').querySelector('button'), async () => {
+  await busy(e.submitter || $('booking-form').querySelector('[type=submit]'), async () => {
     await setDoc(doc(db, 'settings', 'booking'), { capacity });
     toast(`Saved — up to ${capacity} customer${capacity > 1 ? 's' : ''} at the same time.`);
   });
@@ -1431,7 +1448,7 @@ $('notify-form').addEventListener('submit', async (e) => {
   const bad = list.filter((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
   if (bad.length) return toast(`Not a valid email: ${bad.join(', ')}`, true);
   if (list.length > 10) return toast('Use at most 10 emails.', true);
-  await busy(e.submitter || $('notify-form').querySelector('button'), async () => {
+  await busy(e.submitter || $('notify-form').querySelector('[type=submit]'), async () => {
     await setDoc(doc(db, 'private', 'notifications'), { ownerEmails: list });
     toast(list.length ? `Saved — new requests go to ${list.length} email${list.length > 1 ? 's' : ''}.`
       : 'Saved — using the emails set in the email script.');
