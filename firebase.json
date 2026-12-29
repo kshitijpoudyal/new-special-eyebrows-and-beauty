@@ -16,7 +16,10 @@
       "tailwind.config.js",
       "src/**",
       "functions/**",
-      "storage.rules"
+      "storage.rules",
+      ".claude/**",
+      "skills-lock.json",
+      "brag-output*/**"
     ]
   },
   "emulators": {

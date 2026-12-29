@@ -5,3 +5,6 @@ functions/.env
 functions/.env.*
 !functions/.env.example
 functions/.secret.local
+
+# Videos made with /brag (large; share them directly)
+brag-output*/

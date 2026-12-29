@@ -49,6 +49,12 @@ npm run build:css
 
 While editing, `npm run watch:css` rebuilds automatically on every save.
 
+### Making a launch video
+
+[`/brag`](https://github.com/latent-spaces/brag) is installed in `.claude/skills/brag`. Open this repo in Claude Code and type
+`/brag` to get a short video about the site, with music and a caption, in `brag-output/`. It needs Node.js 22+ and FFmpeg.
+To update it, run `npx skills update brag`. None of this is published with the website.
+
 ## One-time setup
 
 1. **Create a project** at <https://console.firebase.google.com> (Analytics is optional).
