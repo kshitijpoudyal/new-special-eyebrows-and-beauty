@@ -87,7 +87,7 @@ function render() {
           ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span class="ph">${icon('spa')}</span>`}
           ${!inStock ? '<span class="p-badge">Sold out</span>' : p.badge ? `<span class="p-badge p-badge-tag">${esc(p.badge)}</span>` : ''}
         </button>
-        ${quick ? `<button type="button" class="p-add" data-quick="${esc(p.id)}" aria-label="Add ${esc(p.name)} to bag">${icon('add')}</button>` : ''}
+        ${quick ? `<button type="button" class="p-add" data-count="Added to bag" data-quick="${esc(p.id)}" aria-label="Add ${esc(p.name)} to bag">${icon('add')}</button>` : ''}
       </div>
       <button type="button" data-open="${esc(p.id)}" class="text-left mt-4">
         ${p.category ? `<p class="text-secondary text-[11px] font-bold uppercase tracking-[0.18em] mb-1">${esc(p.category)}</p>` : ''}
@@ -160,7 +160,7 @@ function renderProduct() {
             <span aria-live="polite">${pd.qty}</span>
             <button type="button" data-pd-qty="1" aria-label="More" ${inBag + pd.qty >= maxQty ? 'disabled' : ''}>${icon('add')}</button>
           </div>
-          <button type="button" id="pd-add" class="gradient-btn flex-1 text-white rounded-full py-4 font-bold uppercase tracking-wide text-sm" ${canAdd ? '' : 'disabled'}>
+          <button type="button" id="pd-add" data-count="Added to bag" class="gradient-btn flex-1 text-white rounded-full py-4 font-bold uppercase tracking-wide text-sm" ${canAdd ? '' : 'disabled'}>
             ${window.variantInStock(v) ? `Add to bag · ${money(Number(v.price) * pd.qty)}` : 'Sold out'}</button>
         </div>
       </div>
@@ -300,7 +300,7 @@ function renderBag() {
       </form>
       ${codeError ? `<p class="text-sm text-error -mt-2">${esc(codeError)}</p>` : ''}
       ${totalsHtml(q)}
-      <button type="button" data-bag-step="checkout" class="gradient-btn w-full text-white rounded-full py-4 font-bold uppercase tracking-wide text-sm" ${q && !quoting ? '' : 'disabled'}>Checkout</button>
+      <button type="button" data-bag-step="checkout" data-count="Started checkout" class="gradient-btn w-full text-white rounded-full py-4 font-bold uppercase tracking-wide text-sm" ${q && !quoting ? '' : 'disabled'}>Checkout</button>
     </div>`;
 }
 

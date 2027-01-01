@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,700;1,400&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <script src="js/analytics.js"></script>
+<script defer src="https://admin.kshitijstudio.com/count.js" data-skip="/admin.html /kiosk.html"></script>
 <link href="favicon.svg" rel="icon" type="image/svg+xml"/>
 <link href="favicon.ico" rel="icon" sizes="32x32"/>
 <link href="apple-touch-icon.png" rel="apple-touch-icon"/>
@@ -169,7 +170,7 @@
       <a href="#contact" data-nav="contact" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Contact</a>
     </div>
     <div class="flex items-center gap-3">
-      <button onclick="openModal()" class="gradient-btn text-white px-5 md:px-8 py-2.5 md:py-3 rounded-full font-bold text-sm tracking-wide uppercase transition-transform hover:scale-105 active:scale-95">Book Now</button>
+      <button onclick="openModal()" data-count="Opened booking" class="gradient-btn text-white px-5 md:px-8 py-2.5 md:py-3 rounded-full font-bold text-sm tracking-wide uppercase transition-transform hover:scale-105 active:scale-95">Book Now</button>
       <button id="menu-btn" onclick="toggleMenu()" class="md:hidden w-11 h-11 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors" aria-label="Open menu" aria-expanded="false" aria-controls="mob-menu">
         <span class="material-symbols-outlined text-tertiary">menu</span>
       </button>
@@ -194,7 +195,7 @@
       <a onclick="toggleMenu()" href="#contact"  class="py-4 font-serif text-2xl text-on-background hover:text-primary transition-colors">Contact</a>
     </nav>
     <div class="mt-auto px-6 pb-10">
-      <button onclick="toggleMenu();openModal();" class="gradient-btn text-white px-8 py-4 rounded-full font-bold text-base tracking-wide uppercase w-full">Book Now</button>
+      <button onclick="toggleMenu();openModal();" data-count="Opened booking" class="gradient-btn text-white px-8 py-4 rounded-full font-bold text-base tracking-wide uppercase w-full">Book Now</button>
     </div>
   </div>
 </div>
@@ -218,7 +219,7 @@
         Professional threading, tinting, and skincare in a relaxing environment tailored for your unique features.
       </p>
       <div class="flex flex-col sm:flex-row gap-4">
-        <button onclick="openModal()" class="gradient-btn text-white px-8 md:px-10 py-4 md:py-5 rounded-full font-bold text-base md:text-lg shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-transform">Book Appointment</button>
+        <button onclick="openModal()" data-count="Opened booking" class="gradient-btn text-white px-8 md:px-10 py-4 md:py-5 rounded-full font-bold text-base md:text-lg shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-transform">Book Appointment</button>
         <a href="#services" class="bg-surface-container-lowest border border-secondary/20 text-secondary px-8 md:px-10 py-4 md:py-5 rounded-full font-bold text-base md:text-lg hover:bg-secondary/5 transition-colors text-center">Explore Services</a>
       </div>
     </div>
@@ -254,7 +255,7 @@
             <h3 class="font-serif text-3xl md:text-4xl text-on-background">Precision Threading</h3>
           </div>
           <div id="threading-list" class="grid grid-cols-2 gap-x-8 gap-y-4"></div>
-          <button onclick="openModal('eyebrows')" class="mt-8 gradient-btn text-white px-8 py-3 rounded-full font-semibold text-sm tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform">Book Threading</button>
+          <button onclick="openModal('eyebrows')" data-count="Opened booking" class="mt-8 gradient-btn text-white px-8 py-3 rounded-full font-semibold text-sm tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform">Book Threading</button>
         </div>
         <div class="w-full md:w-64 h-52 md:h-80 rounded-2xl overflow-hidden -rotate-2 group-hover:rotate-0 transition-transform duration-700 shrink-0">
           <img class="w-full h-full object-cover" alt="Cotton thread and precision beauty tools on a white surface"
@@ -264,7 +265,7 @@
 
       <!-- Right column -->
       <div class="md:col-span-4 flex flex-col gap-6">
-        <div id="card-luxe-facial" role="button" tabindex="0" aria-label="Book a Luxe Facial" class="bg-tertiary text-on-tertiary rounded-[2rem] p-8 md:p-10 relative overflow-hidden cursor-pointer group" onclick="openModal('luxe-facial')">
+        <div id="card-luxe-facial" role="button" data-count="Opened booking" tabindex="0" aria-label="Book a Luxe Facial" class="bg-tertiary text-on-tertiary rounded-[2rem] p-8 md:p-10 relative overflow-hidden cursor-pointer group" onclick="openModal('luxe-facial')">
           <div class="relative z-10">
             <h3 class="font-serif text-2xl md:text-3xl mb-3">Luxe Facial</h3>
             <p class="text-on-tertiary/70 mb-5 font-light text-sm">60 min complete facial scrub and rejuvenation.</p>
@@ -274,11 +275,11 @@
           <span class="material-symbols-outlined absolute -right-4 -bottom-4 text-surface/10 text-9xl rotate-12" style="font-variation-settings:'FILL' 1">spa</span>
         </div>
         <div class="grid grid-cols-2 gap-4 md:gap-6">
-          <div id="card-brow-tint" role="button" tabindex="0" aria-label="Book a Brow Tint" class="bg-secondary-container rounded-[2rem] p-6 md:p-8 flex flex-col justify-between cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform" onclick="openModal('brow-tint')">
+          <div id="card-brow-tint" role="button" data-count="Opened booking" tabindex="0" aria-label="Book a Brow Tint" class="bg-secondary-container rounded-[2rem] p-6 md:p-8 flex flex-col justify-between cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform" onclick="openModal('brow-tint')">
             <h4 class="font-serif text-lg md:text-xl">Tinting</h4>
             <div class="mt-4"><span class="block text-xs opacity-70">Brows</span><span id="price-brow-tint" class="text-xl md:text-2xl font-bold font-serif">$20</span></div>
           </div>
-          <div id="card-basic-henna" role="button" tabindex="0" aria-label="Book Basic Henna" class="bg-surface-container-high rounded-[2rem] p-6 md:p-8 flex flex-col justify-between cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform" onclick="openModal('basic-henna')">
+          <div id="card-basic-henna" role="button" data-count="Opened booking" tabindex="0" aria-label="Book Basic Henna" class="bg-surface-container-high rounded-[2rem] p-6 md:p-8 flex flex-col justify-between cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform" onclick="openModal('basic-henna')">
             <h4 class="font-serif text-lg md:text-xl">Henna</h4>
             <div class="mt-4"><span class="block text-xs opacity-70">Basic</span><span id="price-basic-henna" class="text-xl md:text-2xl font-bold font-serif text-primary">$10</span></div>
           </div>
@@ -290,7 +291,7 @@
     <div id="more-svcs" class="hidden mt-6 md:mt-8 bg-surface-container-low rounded-[2rem] p-8 md:p-12">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <h3 class="font-serif text-2xl md:text-3xl text-on-background">More Services</h3>
-        <button onclick="openModal()" class="text-primary font-semibold text-sm tracking-wide uppercase underline underline-offset-4 decoration-primary/30 hover:text-secondary transition-colors w-fit">Book Now</button>
+        <button onclick="openModal()" data-count="Opened booking" class="text-primary font-semibold text-sm tracking-wide uppercase underline underline-offset-4 decoration-primary/30 hover:text-secondary transition-colors w-fit">Book Now</button>
       </div>
       <div id="more-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4"></div>
     </div>
@@ -340,7 +341,7 @@
         <div><span class="text-primary font-bold text-4xl md:text-5xl block mb-1 font-serif">10k+</span><span class="text-secondary uppercase text-xs tracking-widest font-bold">Brows Shaped</span></div>
         <div><span class="text-primary font-bold text-4xl md:text-5xl block mb-1 font-serif">15+</span><span class="text-secondary uppercase text-xs tracking-widest font-bold">Years Experience</span></div>
       </div>
-      <button onclick="openModal()" class="gradient-btn text-white px-10 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform">Book Your Experience</button>
+      <button onclick="openModal()" data-count="Opened booking" class="gradient-btn text-white px-10 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform">Book Your Experience</button>
     </div>
   </div>
 </section>
@@ -356,7 +357,7 @@
           <div class="space-y-7 mb-10">
             <div class="flex items-start gap-5">
               <div class="w-11 h-11 bg-primary/10 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-primary" style="font-size:1.25rem">call</span></div>
-              <div><p class="text-secondary uppercase text-xs tracking-widest font-bold mb-1">Phone</p><a href="tel:8045364631" class="text-xl md:text-2xl text-on-background font-medium hover:text-primary transition-colors">804-536-4631</a></div>
+              <div><p class="text-secondary uppercase text-xs tracking-widest font-bold mb-1">Phone</p><a href="tel:8045364631" data-count="Called the salon" class="text-xl md:text-2xl text-on-background font-medium hover:text-primary transition-colors">804-536-4631</a></div>
             </div>
             <div class="flex items-start gap-5">
               <div class="w-11 h-11 bg-primary/10 rounded-full flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-primary" style="font-size:1.25rem">language</span></div>
@@ -384,7 +385,7 @@
               </div>
             </div></div>
           </div>
-          <button onclick="openModal()" class="gradient-btn text-white px-10 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform">Book Online</button>
+          <button onclick="openModal()" data-count="Opened booking" class="gradient-btn text-white px-10 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform">Book Online</button>
         </div>
         <div class="rounded-2xl md:rounded-3xl overflow-hidden h-72 md:h-auto relative min-h-[300px] flex flex-col">
           <iframe
@@ -394,7 +395,7 @@
             title="New Special Eyebrows & Beauty location map">
           </iframe>
           <a href="https://www.google.com/maps/place/New+Special+EyeBrows+%26+Beauty+saloon/@37.6010343,-77.5865934,3490m/data=!3m1!1e3!4m10!1m2!2m1!1sNew+Special+EyeBrows+%26+Beauty+saloon,+Regency+Shopping+Mall,+1420+N+Parham+Rd,+Richmond,+VA+23229!3m6!1s0x89b16b9289063005:0xeb5de54fb6270a45!8m2!3d37.6010012!4d-77.568569!15sCmFOZXcgU3BlY2lhbCBFeWVCcm93cyAmIEJlYXV0eSBzYWxvb24sIFJlZ2VuY3kgU2hvcHBpbmcgTWFsbCwgMTQyMCBOIFBhcmhhbSBSZCwgUmljaG1vbmQsIFZBIDIzMjI5kgEMYmVhdXR5X3NhbG9u4AEA!16s%2Fg%2F11z5t7xnmh"
-            target="_blank" rel="noopener"
+            data-count="Got directions" target="_blank" rel="noopener"
             class="flex items-center justify-center gap-2 bg-surface-container-lowest py-3 hover:bg-surface-container transition-colors"
             style="border-top:1px solid rgba(221,191,196,0.15)">
             <span class="material-symbols-outlined text-primary" style="font-size:1.1rem;font-variation-settings:'FILL' 1">open_in_new</span>
@@ -420,12 +421,12 @@
       <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#services">Services &amp; Prices</a>
       <a data-shop-link class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="shop.html">Shop</a>
       <a class="text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit" href="#about">About</a>
-      <button type="button" onclick="openModal()" class="text-left text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit">Book Online</button>
+      <button type="button" onclick="openModal()" data-count="Opened booking" class="text-left text-tertiary hover:translate-x-1 transition-transform duration-300 opacity-80 hover:opacity-100 text-sm tracking-wide uppercase font-medium w-fit">Book Online</button>
     </div>
     <div class="flex flex-col space-y-3">
       <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-3">Visit</h4>
-      <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit" href="tel:8045364631">804-536-4631</a>
-      <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit leading-relaxed" href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener">1420 N Parham Rd, Regency Shopping Mall<br/>Richmond, VA 23229</a>
+      <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit" href="tel:8045364631" data-count="Called the salon">804-536-4631</a>
+      <a class="text-tertiary hover:text-primary transition-colors text-sm w-fit leading-relaxed" href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" data-count="Got directions" target="_blank" rel="noopener">1420 N Parham Rd, Regency Shopping Mall<br/>Richmond, VA 23229</a>
       <p class="text-tertiary/60 text-xs mt-6">© <span id="yr">2026</span> New Special Eyebrows &amp; Beauty.</p>
       <p class="text-tertiary/60 text-xs mt-2">Powered by <a href="https://www.kshitijstudio.com" target="_blank" rel="noopener" class="hover:text-secondary transition-colors duration-300">KshitijStudio</a></p>
     </div>
@@ -442,7 +443,7 @@
     <span class="material-symbols-outlined" style="font-size:22px">content_cut</span>
     <span class="text-[10px] font-bold uppercase tracking-wider">Services</span>
   </a>
-  <button type="button" onclick="openModal()" class="flex flex-col items-center gap-0.5 -mt-5" aria-label="Book an appointment">
+  <button type="button" onclick="openModal()" data-count="Opened booking" class="flex flex-col items-center gap-0.5 -mt-5" aria-label="Book an appointment">
     <div class="gradient-btn w-14 h-14 rounded-full flex items-center justify-center shadow-lg shadow-primary/30">
       <span class="material-symbols-outlined text-white" style="font-size:26px">calendar_month</span>
     </div>
@@ -548,7 +549,7 @@
         <!-- Error message -->
         <div id="submit-error" class="hidden mt-4 flex items-center gap-3 bg-error-container text-on-error-container rounded-xl px-4 py-3 text-sm">
           <span class="material-symbols-outlined shrink-0" style="font-size:1.1rem">error</span>
-          <span>Something went wrong sending your booking. Please call us at <a href="tel:8045364631" class="font-semibold underline">804-536-4631</a> to confirm.</span>
+          <span>Something went wrong sending your booking. Please call us at <a href="tel:8045364631" data-count="Called the salon" class="font-semibold underline">804-536-4631</a> to confirm.</span>
         </div>
       </div>
 
@@ -592,8 +593,8 @@
         <div class="rise grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" style="animation-delay:.95s">
           <a id="ok-gcal" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container-lowest text-secondary font-bold text-xs uppercase tracking-wider hover:bg-secondary/5 transition-colors" style="border:1px solid rgba(119,90,25,.3)"><span class="material-symbols-outlined" style="font-size:18px">event</span>Google Calendar</a>
           <button type="button" id="ok-ics" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container-lowest text-secondary font-bold text-xs uppercase tracking-wider hover:bg-secondary/5 transition-colors" style="border:1px solid rgba(119,90,25,.3)"><span class="material-symbols-outlined" style="font-size:18px">calendar_add_on</span>Apple / Outlook</button>
-          <a href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">directions</span>Directions</a>
-          <a href="tel:8045364631" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">call</span>804-536-4631</a>
+          <a href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" data-count="Got directions" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">directions</span>Directions</a>
+          <a href="tel:8045364631" data-count="Called the salon" class="flex items-center justify-center gap-2 h-12 rounded-full bg-surface-container text-tertiary font-bold text-xs uppercase tracking-wider hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined" style="font-size:18px">call</span>804-536-4631</a>
         </div>
         <button type="button" onclick="closeModal()" class="rise gradient-btn text-white px-12 py-4 rounded-full font-bold text-base tracking-wide uppercase hover:scale-105 active:scale-95 transition-transform" style="animation-delay:1.05s">Done</button>
       </div>
@@ -907,6 +908,7 @@ function sync(){
   bb.classList.toggle('hidden',step===1);
   if(!bn.dataset.busy) bn.textContent=step===4?'Request Booking':'Continue';
   bn.disabled=!canGo();
+  if(step===4) bn.dataset.count='Tapped Request Booking'; else delete bn.dataset.count;   // visit counting (count.js)
   const msg=document.getElementById('ft-msg'), sum=document.getElementById('ft-sum');
   if(step===1){
     if(sel.length>0){
