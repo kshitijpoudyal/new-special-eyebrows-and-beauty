@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,700;1,400&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <script src="js/analytics.js"></script>
+<script defer src="https://admin.kshitijstudio.com/count.js" data-skip="/admin.html /kiosk.html"></script>
 <link href="favicon.svg" rel="icon" type="image/svg+xml"/>
 <link href="favicon.ico" rel="icon" sizes="32x32"/>
 <link href="apple-touch-icon.png" rel="apple-touch-icon"/>
@@ -86,7 +87,7 @@
       <a href="index.html#contact" class="text-tertiary font-medium hover:text-secondary transition-colors duration-300 font-serif text-lg tracking-tight">Contact</a>
     </div>
     <div class="flex items-center gap-2">
-      <a href="index.html#book" class="hidden sm:inline-flex gradient-btn text-white px-6 py-2.5 rounded-full font-bold text-sm tracking-wide uppercase transition-transform hover:scale-105">Book Now</a>
+      <a href="index.html#book" data-count="Opened booking" class="hidden sm:inline-flex gradient-btn text-white px-6 py-2.5 rounded-full font-bold text-sm tracking-wide uppercase transition-transform hover:scale-105">Book Now</a>
       <button id="bag-btn" type="button" class="relative w-11 h-11 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors" aria-label="Open your bag">
         <span class="material-symbols-outlined text-tertiary">shopping_bag</span>
         <span id="bag-count" class="bag-count" hidden>0</span>
@@ -129,12 +130,12 @@
     <div class="flex flex-col space-y-3">
       <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-2">Explore</h4>
       <a class="text-tertiary text-sm tracking-wide uppercase font-medium w-fit hover:text-primary" href="index.html#services">Services &amp; Prices</a>
-      <a class="text-tertiary text-sm tracking-wide uppercase font-medium w-fit hover:text-primary" href="index.html#book">Book Online</a>
+      <a class="text-tertiary text-sm tracking-wide uppercase font-medium w-fit hover:text-primary" href="index.html#book" data-count="Opened booking">Book Online</a>
     </div>
     <div class="flex flex-col space-y-3">
       <h4 class="text-secondary font-bold text-xs tracking-[0.2em] uppercase mb-2">Visit &amp; pick up</h4>
-      <a class="text-tertiary hover:text-primary text-sm w-fit" href="tel:8045364631">804-536-4631</a>
-      <a class="text-tertiary hover:text-primary text-sm w-fit leading-relaxed" href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" target="_blank" rel="noopener">1420 N Parham Rd, Regency Shopping Mall<br/>Richmond, VA 23229</a>
+      <a class="text-tertiary hover:text-primary text-sm w-fit" href="tel:8045364631" data-count="Called the salon">804-536-4631</a>
+      <a class="text-tertiary hover:text-primary text-sm w-fit leading-relaxed" href="https://www.google.com/maps/dir/?api=1&amp;destination=New+Special+EyeBrows+%26+Beauty+saloon,+1420+N+Parham+Rd,+Richmond,+VA+23229" data-count="Got directions" target="_blank" rel="noopener">1420 N Parham Rd, Regency Shopping Mall<br/>Richmond, VA 23229</a>
     </div>
   </div>
 </footer>
